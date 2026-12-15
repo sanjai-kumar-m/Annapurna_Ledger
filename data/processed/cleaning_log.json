@@ -1,0 +1,52 @@
+{
+  "total_records": 2800,
+  "provenance_breakdown": {
+    "SYNTHETIC_DEMO": 2800
+  },
+  "date_range": [
+    "2026-08-17",
+    "2026-12-06"
+  ],
+  "reconciliation_match_count": 2797,
+  "reconciliation_discrepancy_count": 3,
+  "stockout_censored_count": 719,
+  "unusual_closure_rows": 50,
+  "missing_values_per_col": {
+    "id": 0,
+    "service_date": 0,
+    "meal_slot": 0,
+    "item_id": 0,
+    "units_prepared": 0,
+    "units_sold": 0,
+    "leftover_units": 0,
+    "other_movement_units": 0,
+    "price_band": 0,
+    "event_flag": 0,
+    "day_type": 0,
+    "data_provenance": 0,
+    "upload_batch_id": 0,
+    "reconciliation_diff": 0,
+    "reconciliation_status": 0,
+    "stockout_censored": 0,
+    "notes": 0,
+    "is_unusual_closure": 0
+  },
+  "external_benchmarks": {
+    "urban_waste": {
+      "rows": 3321,
+      "kitchens": 34,
+      "date_min": "2018-03-02",
+      "date_max": "2018-11-21",
+      "mean_waste_kg": 37.8,
+      "median_waste_kg": 21.4,
+      "breakfast_mean_portions": 169.94
+    },
+    "mofwaste": {
+      "schools": 6,
+      "total_biowaste_kg": 6240.51,
+      "kitchen_leftovers_kg": 1549.19,
+      "kitchen_leftovers_share_pct": 24.8,
+      "mean_waste_per_meal_grams": 95.5
+    }
+  }
+}

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>One-Time Admin Setup — {{ app_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/design-system.css') }}" />
+</head>
+<body>
+  <main class="auth-page">
+    <section class="auth-card" aria-labelledby="setup-heading">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
+        <div class="brand-mark">A</div>
+        <div>
+          <h1 id="setup-heading" style="margin:0;font-size:20px;color:var(--forest-900);">Initial Admin Setup</h1>
+          <p style="margin:2px 0 0;font-size:12.5px;color:var(--ink-muted);">One-time creation of primary canteen manager account</p>
+        </div>
+      </div>
+
+      {% if error %}
+      <div class="alert alert-error" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <div class="alert alert-info">
+        Create your primary administrator credentials. This setup route automatically locks once a primary admin exists.
+      </div>
+
+      <form method="POST" action="{{ url_for('pages.setup') }}">
+        <div class="field" style="margin-bottom:12px;">
+          <label for="username">Primary Admin Username (min 4 chars)</label>
+          <input id="username" name="username" type="text" required minlength="4" autofocus />
+        </div>
+        <div class="field" style="margin-bottom:12px;">
+          <label for="password">Password (min 8 chars, letters + numbers)</label>
+          <input id="password" name="password" type="password" required minlength="8" />
+        </div>
+        <div class="field" style="margin-bottom:18px;">
+          <label for="confirm_password">Confirm Password</label>
+          <input id="confirm_password" name="confirm_password" type="password" required minlength="8" />
+        </div>
+        <button type="submit" class="btn btn-amber" style="width:100%;padding:11px;">
+          Create Primary Admin &amp; Continue
+        </button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

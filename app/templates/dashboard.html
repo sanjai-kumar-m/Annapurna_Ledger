@@ -1,0 +1,351 @@
+{% extends "base.html" %}
+{% block title %}Overview — {{ app_name }}{% endblock %}
+{% block page_title %}Operations Overview{% endblock %}
+
+{% block content %}
+<div id="provenance-banner" class="provenance-banner" role="status">
+  <div>
+    <strong>Data Provenance:</strong>
+    <span id="provenance-text">Loading active records...</span>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a class="btn btn-outline btn-sm" href="{{ url_for('pages.data_quality') }}">Upload Canteen Data / Spot Counts</a>
+    <a class="btn btn-amber btn-sm" href="{{ url_for('pages.recommendations') }}">Review Next-Service Prep</a>
+  </div>
+</div>
+
+<div class="filter-bar" aria-label="Dashboard filters">
+  <div class="field">
+    <label for="ov-date">Service Date</label>
+    <select id="ov-date"></select>
+  </div>
+  <div class="field">
+    <label for="ov-slot">Meal Slot</label>
+    <select id="ov-slot">
+      <option value="ALL">All Active Slots</option>
+      <option value="Breakfast">Breakfast</option>
+      <option value="Lunch">Lunch</option>
+      <option value="Snacks">Snacks</option>
+      <option value="Dinner">Dinner</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="ov-prov">Provenance Scope</label>
+    <select id="ov-prov">
+      <option value="ALL">All Records (Demo + Observed)</option>
+      <option value="OBSERVED_ONLY">Observed / Uploaded Only</option>
+      <option value="DEMO_ONLY">Synthetic Demo Only</option>
+    </select>
+  </div>
+  <button id="ov-refresh" class="btn btn-primary" type="button">Refresh View</button>
+</div>
+
+<div id="ov-empty" class="empty-state" style="display:none;margin-bottom:20px;">
+  <h3 style="margin-top:0;">No Records Available for This Filter</h3>
+  <p>Upload your canteen CSV/XLSX logs or enter observed spot counts under Data &amp; Reconciliation, or switch provenance scope to "All Records".</p>
+  <a class="btn btn-amber" href="{{ url_for('pages.data_quality') }}">Go to Data Upload</a>
+</div>
+
+<section id="ov-kpis" class="kpi-grid" aria-label="Selected service metrics">
+  <div class="kpi-card">
+    <div class="kpi-label">Units Prepared</div>
+    <div id="kpi-prepared" class="kpi-value">0</div>
+    <div class="kpi-sub">Selected service date &amp; slot</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Units Sold</div>
+    <div id="kpi-sold" class="kpi-value">0</div>
+    <div class="kpi-sub">Observed counter sales</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Leftover Units</div>
+    <div id="kpi-leftover" class="kpi-value">0</div>
+    <div class="kpi-sub">Unsold end-of-service stock</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Waste Rate</div>
+    <div id="kpi-waste-rate" class="kpi-value">0%</div>
+    <div class="kpi-sub">Leftover / Prepared</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Quality &amp; Stock-out Flags</div>
+    <div id="kpi-alerts" class="kpi-value">0</div>
+    <div id="kpi-alerts-sub" class="kpi-sub">Discrepancies &amp; censored services</div>
+  </div>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">28-Day Prepared vs. Sold &amp; Leftover Trend</h2>
+        <p class="card-sub">Excludes manually flagged unusual closure days (NFR-03)</p>
+      </div>
+      <span id="chart-prov-badge" class="badge badge-amber">SYNTHETIC DEMO</span>
+    </div>
+    <div class="chart-box">
+      <canvas id="ov-trend-chart"></canvas>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Selected Date Breakdown by Meal Slot</h2>
+        <p class="card-sub">Prepared vs. Sold vs. Leftover across active service windows</p>
+      </div>
+    </div>
+    <div class="chart-box">
+      <canvas id="ov-slot-chart"></canvas>
+    </div>
+  </section>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Highest Cumulative Leftover Items</h2>
+        <p class="card-sub">Priority items for prep tightening and Newsvendor calibration</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Slot</th>
+            <th>Prepared</th>
+            <th>Leftover</th>
+            <th>Waste %</th>
+            <th>Stock-outs</th>
+          </tr>
+        </thead>
+        <tbody id="ov-top-waste-body">
+          <tr><td colspan="6" style="text-align:center;color:var(--ink-muted);">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Operational Readiness Checklist</h2>
+        <p class="card-sub">Mandatory governance checks before live canteen reliance</p>
+      </div>
+    </div>
+    <div id="ov-readiness-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const { apiFetch, animateNumber, escapeHtml, showToast } = window.CanteenUI;
+  let trendChart = null;
+  let slotChart = null;
+
+  async function loadOverview() {
+    const params = new URLSearchParams({
+      service_date: document.getElementById("ov-date").value || "",
+      meal_slot: document.getElementById("ov-slot").value,
+      provenance: document.getElementById("ov-prov").value,
+    });
+    try {
+      const data = await apiFetch(`/api/overview?${params.toString()}`);
+      const dateSel = document.getElementById("ov-date");
+      if (data.available_dates && data.available_dates.length) {
+        const cur = data.selected_date;
+        dateSel.innerHTML = [...data.available_dates].reverse().map(d =>
+          `<option value="${d}" ${d === cur ? "selected" : ""}>${d}</option>`
+        ).join("");
+      } else {
+        dateSel.innerHTML = `<option value="">No dates</option>`;
+      }
+
+      const banner = document.getElementById("provenance-banner");
+      const provText = document.getElementById("provenance-text");
+      const chartBadge = document.getElementById("chart-prov-badge");
+
+      if (!data.has_data) {
+        document.getElementById("ov-empty").style.display = "block";
+        document.getElementById("ov-kpis").style.display = "none";
+        provText.textContent = `0 matching rows (${data.alerts.observed_count} observed, ${data.alerts.demo_count} synthetic demo).`;
+        renderReadiness(data.alerts, { discrepancy_count: 0, censored_count: 0 });
+        return;
+      }
+
+      document.getElementById("ov-empty").style.display = "none";
+      document.getElementById("ov-kpis").style.display = "grid";
+
+      const ps = data.provenance_summary;
+      if (ps.status_label === "OBSERVED_DATA") {
+        banner.classList.add("observed");
+        provText.textContent = `Showing ${ps.observed_rows} observed/uploaded records (0 synthetic demo rows).`;
+        chartBadge.className = "badge badge-mint";
+        chartBadge.textContent = "OBSERVED DATA";
+      } else if (ps.status_label === "MIXED_DEMO_AND_OBSERVED") {
+        banner.classList.remove("observed");
+        provText.textContent = `Mixed view: ${ps.observed_rows} observed/uploaded rows + ${ps.demo_rows} clearly labelled SYNTHETIC_DEMO rows.`;
+        chartBadge.className = "badge badge-sky";
+        chartBadge.textContent = "MIXED PROVENANCE";
+      } else {
+        banner.classList.remove("observed");
+        provText.textContent = `Demo Mode Active: ${ps.demo_rows} clearly labelled SYNTHETIC_DEMO rows (0 observed spot counts uploaded yet).`;
+        chartBadge.className = "badge badge-amber";
+        chartBadge.textContent = "SYNTHETIC DEMO";
+      }
+
+      const k = data.kpis;
+      animateNumber(document.getElementById("kpi-prepared"), k.prepared);
+      animateNumber(document.getElementById("kpi-sold"), k.sold);
+      animateNumber(document.getElementById("kpi-leftover"), k.leftover);
+      animateNumber(document.getElementById("kpi-waste-rate"), k.waste_rate_pct, "%", 1);
+      animateNumber(document.getElementById("kpi-alerts"), k.discrepancy_count + k.censored_count);
+      document.getElementById("kpi-alerts-sub").textContent =
+        `${k.discrepancy_count} discrepancies · ${k.censored_count} stock-out censored`;
+
+      renderCharts(data.daily_series, data.slot_breakdown);
+      renderTopWaste(data.top_waste_items);
+      renderReadiness(data.alerts, k);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  function renderCharts(daily, slots) {
+    const ctx1 = document.getElementById("ov-trend-chart").getContext("2d");
+    if (trendChart) trendChart.destroy();
+    trendChart = new Chart(ctx1, {
+      type: "line",
+      data: {
+        labels: daily.map(d => d.service_date.slice(5)),
+        datasets: [
+          {
+            label: "Prepared",
+            data: daily.map(d => d.prepared),
+            borderColor: "#132a21",
+            backgroundColor: "rgba(19,42,33,0.08)",
+            tension: 0.25,
+            borderWidth: 2,
+          },
+          {
+            label: "Sold",
+            data: daily.map(d => d.sold),
+            borderColor: "#15803d",
+            backgroundColor: "rgba(21,128,61,0.12)",
+            fill: true,
+            tension: 0.25,
+            borderWidth: 2,
+          },
+          {
+            label: "Leftover",
+            data: daily.map(d => d.leftover),
+            borderColor: "#d97706",
+            backgroundColor: "rgba(217,119,6,0.16)",
+            fill: true,
+            tension: 0.25,
+            borderWidth: 2,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "bottom" } },
+        scales: { y: { beginAtZero: true } },
+      },
+    });
+
+    const ctx2 = document.getElementById("ov-slot-chart").getContext("2d");
+    if (slotChart) slotChart.destroy();
+    slotChart = new Chart(ctx2, {
+      type: "bar",
+      data: {
+        labels: slots.map(s => s.meal_slot),
+        datasets: [
+          { label: "Prepared", data: slots.map(s => s.prepared), backgroundColor: "#1b3b2e" },
+          { label: "Sold", data: slots.map(s => s.sold), backgroundColor: "#15803d" },
+          { label: "Leftover", data: slots.map(s => s.leftover), backgroundColor: "#d97706" },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "bottom" } },
+        scales: { y: { beginAtZero: true } },
+      },
+    });
+  }
+
+  function renderTopWaste(items) {
+    const tbody = document.getElementById("ov-top-waste-body");
+    if (!items.length) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--ink-muted);">No records.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = items.map(r => `
+      <tr>
+        <td><strong>${escapeHtml(r.item_name)}</strong><br><span class="mono" style="font-size:11px;color:var(--ink-muted);">${escapeHtml(r.item_id)}</span></td>
+        <td><span class="badge badge-stone">${escapeHtml(r.meal_slot)}</span></td>
+        <td class="mono">${r.total_prepared}</td>
+        <td class="mono" style="color:var(--amber-700);font-weight:700;">${r.total_leftover}</td>
+        <td class="mono">${r.waste_pct}%</td>
+        <td class="mono">${r.censored_days}</td>
+      </tr>
+    `).join("");
+  }
+
+  function renderReadiness(alerts, kpis) {
+    const el = document.getElementById("ov-readiness-list");
+    const items = [
+      {
+        ok: alerts.unconfirmed_menu_items === 0,
+        title: "Menu Costs & Penalties Confirmation",
+        detail: alerts.unconfirmed_menu_items === 0
+          ? "All active South Indian starter items confirmed by admin."
+          : `${alerts.unconfirmed_menu_items} active starter items still marked ILLUSTRATIVE_STARTER.`,
+        href: "/menu",
+        cta: "Review Menu",
+      },
+      {
+        ok: alerts.observed_count > 0,
+        title: "Observed Spot Counts / Canteen Records",
+        detail: alerts.observed_count > 0
+          ? `${alerts.observed_count} observed/uploaded rows ingested.`
+          : "0 observed records uploaded yet (using SYNTHETIC_DEMO).",
+        href: "/data-quality",
+        cta: "Log Spot Counts",
+      },
+      {
+        ok: kpis.discrepancy_count === 0,
+        title: "FR-01 Inventory Reconciliation",
+        detail: `${kpis.discrepancy_count} flagged discrepancy row(s) preserving raw immutable data.`,
+        href: "/data-quality",
+        cta: "Inspect Ledger",
+      },
+    ];
+    el.innerHTML = items.map(it => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--border-stone);border-radius:10px;background:var(--parchment-100);">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;font-weight:600;">
+            <span class="badge ${it.ok ? 'badge-mint' : 'badge-saffron'}">${it.ok ? 'OK' : 'ACTION'}</span>
+            ${escapeHtml(it.title)}
+          </div>
+          <div style="font-size:12.5px;color:var(--ink-secondary);margin-top:4px;">${escapeHtml(it.detail)}</div>
+        </div>
+        <a href="${it.href}" class="btn btn-outline btn-sm">${escapeHtml(it.cta)}</a>
+      </div>
+    `).join("");
+  }
+
+  document.getElementById("ov-date").addEventListener("change", loadOverview);
+  document.getElementById("ov-slot").addEventListener("change", loadOverview);
+  document.getElementById("ov-prov").addEventListener("change", loadOverview);
+  document.getElementById("ov-refresh").addEventListener("click", loadOverview);
+  loadOverview();
+})();
+</script>
+{% endblock %}

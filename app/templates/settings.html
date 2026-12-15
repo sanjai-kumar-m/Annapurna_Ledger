@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Settings &amp; Audit Trail — {{ app_name }}{% endblock %}
+{% block page_title %}Governance Settings, Team Assignment &amp; Audit Trail{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Canteen Operations &amp; Team Configuration</h2>
+        <p class="card-sub">Authoritative operational toggles &amp; Student/Mentor identification</p>
+      </div>
+    </div>
+    <form id="settings-form">
+      <div class="grid-2" style="gap:12px;margin-bottom:14px;">
+        <div class="field">
+          <label for="st-team">Team / Student ID</label>
+          <input id="st-team" type="text" required />
+        </div>
+        <div class="field">
+          <label for="st-mentor">Assigned Mentor Name</label>
+          <input id="st-mentor" type="text" required />
+        </div>
+        <div class="field">
+          <label for="st-dinner">Dinner Service Slot</label>
+          <select id="st-dinner">
+            <option value="false">Disabled (Breakfast, Lunch, Snacks only)</option>
+            <option value="true">Enabled (Activate Dinner Menu)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="st-nonveg">Non-Veg Menu Support</label>
+          <select id="st-nonveg">
+            <option value="false">Vegetarian Only (Default)</option>
+            <option value="true">Allow Admin Non-Veg Items</option>
+          </select>
+        </div>
+      </div>
+      <div class="alert alert-info" style="margin-bottom:14px;">
+        <strong>Food-Safety Policy (NFR-01):</strong> Automated food-safety judgments and overnight carryover of cooked single-service items are strictly disabled (`safety_carryover_allowed = false`). Only manager-approved shelf-life limits apply.
+      </div>
+      <button type="submit" class="btn btn-primary">Save Operational Settings</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Admin Security &amp; Credentials</h2>
+        <p class="card-sub">Update current admin password or disable demo-only evaluation user</p>
+      </div>
+    </div>
+    <form id="pw-form" style="margin-bottom:16px;">
+      <div class="field" style="margin-bottom:10px;">
+        <label for="pw-cur">Current Password</label>
+        <input id="pw-cur" type="password" required />
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label for="pw-new">New Password (min 8 chars, letters + numbers)</label>
+        <input id="pw-new" type="password" minlength="8" required />
+      </div>
+      <button type="submit" class="btn btn-amber">Update Admin Password</button>
+    </form>
+    <div id="demo-cleanup-box" style="padding-top:12px;border-top:1px solid var(--border-stone);"></div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Timestamped Security &amp; Operations Audit Trail</h2>
+      <p class="card-sub">Latest 100 events (logins, data uploads, closures, menu updates, recommendation overrides)</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp (UTC)</th>
+          <th>Actor</th>
+          <th>Event Type</th>
+          <th>Entity</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody id="audit-tbody"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const { apiFetch, escapeHtml, showToast } = window.CanteenUI;
+
+  async function loadSettings() {
+    const data = await apiFetch("/api/settings");
+    const s = data.settings;
+    document.getElementById("st-team").value = s.team_id;
+    document.getElementById("st-mentor").value = s.mentor_name;
+    document.getElementById("st-dinner").value = String(s.dinner_enabled);
+    document.getElementById("st-nonveg").value = String(s.non_veg_enabled);
+
+    const box = document.getElementById("demo-cleanup-box");
+    const u = data.current_user;
+    if (u.has_demo_in_db) {
+      box.innerHTML = `
+        <div class="alert alert-warn" style="margin-bottom:10px;">
+          A demo-only evaluation account exists in the database. Replace or disable it before production deployment.
+        </div>
+        ${!u.is_demo_account
+          ? `<button id="disable-demo-btn" class="btn btn-danger btn-sm" type="button">Remove Demo Evaluation Account</button>`
+          : `<span style="font-size:12.5px;color:var(--ink-muted);">Sign in with your primary admin account to remove the demo account.</span>`}
+      `;
+      document.getElementById("disable-demo-btn")?.addEventListener("click", async () => {
+        try {
+          const res = await apiFetch("/api/settings/disable-demo", { method: "POST", body: "{}" });
+          showToast(res.message, "success");
+          loadSettings();
+          loadAudit();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    } else {
+      box.innerHTML = `<span class="badge badge-mint">No demo evaluation accounts present.</span>`;
+    }
+  }
+
+  async function loadAudit() {
+    const data = await apiFetch("/api/audit-logs");
+    document.getElementById("audit-tbody").innerHTML = data.logs.map(l => `
+      <tr>
+        <td class="mono" style="font-size:12px;">${escapeHtml((l.created_at || "").slice(0, 19).replace("T", " "))}</td>
+        <td><strong>${escapeHtml(l.actor)}</strong></td>
+        <td><span class="badge badge-stone">${escapeHtml(l.event_type)}</span></td>
+        <td class="mono" style="font-size:12px;">${escapeHtml(l.entity)}</td>
+        <td style="font-size:12.5px;">${escapeHtml(l.details)}</td>
+      </tr>
+    `).join("");
+  }
+
+  document.getElementById("settings-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const res = await apiFetch("/api/settings", {
+        method: "POST",
+        body: JSON.stringify({
+          team_id: document.getElementById("st-team").value,
+          mentor_name: document.getElementById("st-mentor").value,
+          dinner_enabled: document.getElementById("st-dinner").value === "true",
+          non_veg_enabled: document.getElementById("st-nonveg").value === "true",
+        }),
+      });
+      showToast(res.message, "success");
+      loadAudit();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  document.getElementById("pw-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const res = await apiFetch("/api/settings/password", {
+        method: "POST",
+        body: JSON.stringify({
+          current_password: document.getElementById("pw-cur").value,
+          new_password: document.getElementById("pw-new").value,
+        }),
+      });
+      showToast(res.message, "success");
+      document.getElementById("pw-cur").value = "";
+      document.getElementById("pw-new").value = "";
+      loadAudit();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  loadSettings();
+  loadAudit();
+})();
+</script>
+{% endblock %}

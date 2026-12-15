@@ -1,0 +1,76 @@
+item_id,item_name,meal_slot,approval_status,unit_cost,waste_disposal_cost,shortage_penalty,perishability_hours,policy,prep_qty,expected_waste_units,expected_lost_sales_units,expected_waste_cost,expected_shortage_cost,expected_total_cost
+TN_BF_IDLI,Idli (2 pcs),Breakfast,ILLUSTRATIVE_STARTER,9.0,1.5,16.0,5.0,Conservative (Waste-Min),250,4.8,26.9,50.4,430.4,480.8
+TN_BF_IDLI,Idli (2 pcs),Breakfast,ILLUSTRATIVE_STARTER,9.0,1.5,16.0,5.0,Balanced (Newsvendor Optimal),281,17.9,9.0,187.91,143.94,331.84
+TN_BF_IDLI,Idli (2 pcs),Breakfast,ILLUSTRATIVE_STARTER,9.0,1.5,16.0,5.0,Service-First (Stockout-Min),314,43.4,1.5,455.82,24.18,480.0
+TN_BF_UTHAPPAM,Onion Uthappam,Breakfast,ILLUSTRATIVE_STARTER,18.0,2.0,22.0,3.0,Conservative (Waste-Min),90,2.1,11.6,41.45,254.6,296.05
+TN_BF_UTHAPPAM,Onion Uthappam,Breakfast,ILLUSTRATIVE_STARTER,18.0,2.0,22.0,3.0,Balanced (Newsvendor Optimal),100,5.8,5.3,116.74,117.42,234.16
+TN_BF_UTHAPPAM,Onion Uthappam,Breakfast,ILLUSTRATIVE_STARTER,18.0,2.0,22.0,3.0,Service-First (Stockout-Min),117,18.2,0.7,364.14,15.55,379.69
+TN_BF_DOSA,Plain / Roast Dosa,Breakfast,ILLUSTRATIVE_STARTER,15.0,2.0,24.0,3.0,Conservative (Waste-Min),182,3.0,16.2,51.38,389.34,440.72
+TN_BF_DOSA,Plain / Roast Dosa,Breakfast,ILLUSTRATIVE_STARTER,15.0,2.0,24.0,3.0,Balanced (Newsvendor Optimal),199,10.0,6.2,169.67,148.34,318.01
+TN_BF_DOSA,Plain / Roast Dosa,Breakfast,ILLUSTRATIVE_STARTER,15.0,2.0,24.0,3.0,Service-First (Stockout-Min),221,26.7,0.9,454.09,21.87,475.96
+TN_BF_POORI,Poori Masala (2 pcs),Breakfast,ILLUSTRATIVE_STARTER,19.0,2.5,25.0,3.0,Conservative (Waste-Min),129,1.7,9.2,36.18,229.57,265.75
+TN_BF_POORI,Poori Masala (2 pcs),Breakfast,ILLUSTRATIVE_STARTER,19.0,2.5,25.0,3.0,Balanced (Newsvendor Optimal),137,4.7,4.2,101.52,105.54,207.06
+TN_BF_POORI,Poori Masala (2 pcs),Breakfast,ILLUSTRATIVE_STARTER,19.0,2.5,25.0,3.0,Service-First (Stockout-Min),151,15.0,0.5,322.82,12.87,335.69
+TN_BF_KICHADI,Rava Kichadi,Breakfast,ILLUSTRATIVE_STARTER,13.0,2.0,16.0,4.0,Conservative (Waste-Min),95,1.6,8.8,23.51,140.28,163.79
+TN_BF_KICHADI,Rava Kichadi,Breakfast,ILLUSTRATIVE_STARTER,13.0,2.0,16.0,4.0,Balanced (Newsvendor Optimal),103,4.6,3.8,69.6,61.44,131.04
+TN_BF_KICHADI,Rava Kichadi,Breakfast,ILLUSTRATIVE_STARTER,13.0,2.0,16.0,4.0,Service-First (Stockout-Min),116,14.3,0.5,214.2,7.68,221.87
+TN_BF_UPMA,Rava Upma,Breakfast,ILLUSTRATIVE_STARTER,11.0,2.0,14.0,4.0,Conservative (Waste-Min),84,1.3,8.2,17.26,115.19,132.45
+TN_BF_UPMA,Rava Upma,Breakfast,ILLUSTRATIVE_STARTER,11.0,2.0,14.0,4.0,Balanced (Newsvendor Optimal),91,3.9,3.8,50.43,52.91,103.34
+TN_BF_UPMA,Rava Upma,Breakfast,ILLUSTRATIVE_STARTER,11.0,2.0,14.0,4.0,Service-First (Stockout-Min),103,12.6,0.5,163.47,6.64,170.11
+TN_BF_VADA,Uzhunthu Vada,Breakfast,ILLUSTRATIVE_STARTER,7.0,1.0,12.0,4.0,Conservative (Waste-Min),184,4.0,21.6,31.64,258.66,290.29
+TN_BF_VADA,Uzhunthu Vada,Breakfast,ILLUSTRATIVE_STARTER,7.0,1.0,12.0,4.0,Balanced (Newsvendor Optimal),208,14.0,7.6,111.99,91.19,203.18
+TN_BF_VADA,Uzhunthu Vada,Breakfast,ILLUSTRATIVE_STARTER,7.0,1.0,12.0,4.0,Service-First (Stockout-Min),235,34.7,1.3,277.39,15.29,292.68
+TN_BF_PONGAL,Ven Pongal,Breakfast,ILLUSTRATIVE_STARTER,16.0,2.5,22.0,4.0,Conservative (Waste-Min),125,3.1,17.2,57.03,378.02,435.05
+TN_BF_PONGAL,Ven Pongal,Breakfast,ILLUSTRATIVE_STARTER,16.0,2.5,22.0,4.0,Balanced (Newsvendor Optimal),141,9.3,7.4,171.94,162.67,334.62
+TN_BF_PONGAL,Ven Pongal,Breakfast,ILLUSTRATIVE_STARTER,16.0,2.5,22.0,4.0,Service-First (Stockout-Min),166,27.9,1.0,515.39,21.1,536.49
+TN_LN_CHAPATI_KURMA,Chapati with Kurma,Lunch,ILLUSTRATIVE_STARTER,21.0,2.5,26.0,4.5,Conservative (Waste-Min),139,2.2,12.5,52.22,325.58,377.8
+TN_LN_CHAPATI_KURMA,Chapati with Kurma,Lunch,ILLUSTRATIVE_STARTER,21.0,2.5,26.0,4.5,Balanced (Newsvendor Optimal),150,6.4,5.7,149.91,147.66,297.57
+TN_LN_CHAPATI_KURMA,Chapati with Kurma,Lunch,ILLUSTRATIVE_STARTER,21.0,2.5,26.0,4.5,Service-First (Stockout-Min),169,20.4,0.7,478.92,17.67,496.58
+TN_LN_CURD_RICE,Curd Rice,Lunch,ILLUSTRATIVE_STARTER,16.0,2.5,22.0,3.5,Conservative (Waste-Min),179,4.4,24.1,81.07,529.81,610.88
+TN_LN_CURD_RICE,Curd Rice,Lunch,ILLUSTRATIVE_STARTER,16.0,2.5,22.0,3.5,Balanced (Newsvendor Optimal),202,13.4,10.1,248.1,222.43,470.53
+TN_LN_CURD_RICE,Curd Rice,Lunch,ILLUSTRATIVE_STARTER,16.0,2.5,22.0,3.5,Service-First (Stockout-Min),236,38.7,1.4,716.13,31.02,747.15
+TN_LN_LEMON_RICE,Lemon Rice,Lunch,ILLUSTRATIVE_STARTER,18.0,2.0,22.0,4.5,Conservative (Waste-Min),136,3.2,17.1,64.58,376.84,441.42
+TN_LN_LEMON_RICE,Lemon Rice,Lunch,ILLUSTRATIVE_STARTER,18.0,2.0,22.0,4.5,Balanced (Newsvendor Optimal),151,9.0,7.9,179.55,173.3,352.84
+TN_LN_LEMON_RICE,Lemon Rice,Lunch,ILLUSTRATIVE_STARTER,18.0,2.0,22.0,4.5,Service-First (Stockout-Min),177,28.1,1.0,561.82,21.81,583.63
+TN_LN_TAMARIND_RICE,Puliyodarai (Tamarind Rice),Lunch,ILLUSTRATIVE_STARTER,18.0,2.0,22.0,5.0,Conservative (Waste-Min),122,2.5,13.4,50.35,295.18,345.53
+TN_LN_TAMARIND_RICE,Puliyodarai (Tamarind Rice),Lunch,ILLUSTRATIVE_STARTER,18.0,2.0,22.0,5.0,Balanced (Newsvendor Optimal),134,7.1,6.0,142.9,132.99,275.9
+TN_LN_TAMARIND_RICE,Puliyodarai (Tamarind Rice),Lunch,ILLUSTRATIVE_STARTER,18.0,2.0,22.0,5.0,Service-First (Stockout-Min),154,21.9,0.8,437.68,17.25,454.93
+TN_LN_RASAM_RICE,Rasam Rice,Lunch,ILLUSTRATIVE_STARTER,15.0,2.0,18.0,4.0,Conservative (Waste-Min),119,2.8,15.3,48.41,276.26,324.67
+TN_LN_RASAM_RICE,Rasam Rice,Lunch,ILLUSTRATIVE_STARTER,15.0,2.0,18.0,4.0,Balanced (Newsvendor Optimal),132,7.8,7.3,132.07,130.84,262.91
+TN_LN_RASAM_RICE,Rasam Rice,Lunch,ILLUSTRATIVE_STARTER,15.0,2.0,18.0,4.0,Service-First (Stockout-Min),156,25.3,0.8,430.93,15.27,446.2
+TN_LN_SAMBAR_RICE,Sambar Rice,Lunch,ILLUSTRATIVE_STARTER,21.0,3.0,28.0,4.0,Conservative (Waste-Min),222,3.4,18.1,81.08,506.19,587.27
+TN_LN_SAMBAR_RICE,Sambar Rice,Lunch,ILLUSTRATIVE_STARTER,21.0,3.0,28.0,4.0,Balanced (Newsvendor Optimal),239,10.1,7.8,241.24,217.05,458.29
+TN_LN_SAMBAR_RICE,Sambar Rice,Lunch,ILLUSTRATIVE_STARTER,21.0,3.0,28.0,4.0,Service-First (Stockout-Min),265,29.4,1.1,704.74,29.8,734.54
+TN_LN_STEAMED_RICE,Steamed Rice,Lunch,ILLUSTRATIVE_STARTER,12.0,2.0,20.0,4.5,Conservative (Waste-Min),177,3.9,21.6,54.13,431.33,485.46
+TN_LN_STEAMED_RICE,Steamed Rice,Lunch,ILLUSTRATIVE_STARTER,12.0,2.0,20.0,4.5,Balanced (Newsvendor Optimal),201,13.9,7.6,194.07,151.24,345.31
+TN_LN_STEAMED_RICE,Steamed Rice,Lunch,ILLUSTRATIVE_STARTER,12.0,2.0,20.0,4.5,Service-First (Stockout-Min),228,34.5,1.2,483.68,24.96,508.64
+TN_LN_TOMATO_RICE,Tomato Rice,Lunch,ILLUSTRATIVE_STARTER,18.0,2.0,22.0,4.0,Conservative (Waste-Min),119,2.5,13.1,49.95,288.15,338.1
+TN_LN_TOMATO_RICE,Tomato Rice,Lunch,ILLUSTRATIVE_STARTER,18.0,2.0,22.0,4.0,Balanced (Newsvendor Optimal),131,7.2,5.8,143.71,127.28,270.99
+TN_LN_TOMATO_RICE,Tomato Rice,Lunch,ILLUSTRATIVE_STARTER,18.0,2.0,22.0,4.0,Service-First (Stockout-Min),150,21.2,0.8,424.05,17.65,441.7
+TN_LN_VEG_BIRYANI,Vegetable Biryani,Lunch,ILLUSTRATIVE_STARTER,32.0,4.0,40.0,4.0,Conservative (Waste-Min),215,3.0,17.0,108.46,680.51,788.98
+TN_LN_VEG_BIRYANI,Vegetable Biryani,Lunch,ILLUSTRATIVE_STARTER,32.0,4.0,40.0,4.0,Balanced (Newsvendor Optimal),230,8.7,7.7,312.71,307.45,620.16
+TN_LN_VEG_BIRYANI,Vegetable Biryani,Lunch,ILLUSTRATIVE_STARTER,32.0,4.0,40.0,4.0,Service-First (Stockout-Min),255,27.0,1.0,971.87,39.86,1011.73
+TN_SN_SUNDAL,Beach Sundal,Snacks,ILLUSTRATIVE_STARTER,9.0,1.5,13.0,4.5,Conservative (Waste-Min),102,1.8,9.7,18.62,125.76,144.38
+TN_SN_SUNDAL,Beach Sundal,Snacks,ILLUSTRATIVE_STARTER,9.0,1.5,13.0,4.5,Balanced (Newsvendor Optimal),111,5.3,4.2,55.4,54.3,109.7
+TN_SN_SUNDAL,Beach Sundal,Snacks,ILLUSTRATIVE_STARTER,9.0,1.5,13.0,4.5,Service-First (Stockout-Min),125,15.7,0.6,164.43,7.28,171.7
+TN_SN_SAMOSA,Crispy Veg Samosa,Snacks,ILLUSTRATIVE_STARTER,9.5,1.5,16.0,4.0,Conservative (Waste-Min),232,5.2,27.9,56.74,445.73,502.47
+TN_SN_SAMOSA,Crispy Veg Samosa,Snacks,ILLUSTRATIVE_STARTER,9.5,1.5,16.0,4.0,Balanced (Newsvendor Optimal),263,18.2,9.9,199.67,157.64,357.31
+TN_SN_SAMOSA,Crispy Veg Samosa,Snacks,ILLUSTRATIVE_STARTER,9.5,1.5,16.0,4.0,Service-First (Stockout-Min),298,45.0,1.7,494.47,26.43,520.91
+TN_SN_COFFEE,Madras Filter Coffee,Snacks,ILLUSTRATIVE_STARTER,8.0,0.8,16.0,2.5,Conservative (Waste-Min),275,6.3,35.3,55.85,565.55,621.4
+TN_SN_COFFEE,Madras Filter Coffee,Snacks,ILLUSTRATIVE_STARTER,8.0,0.8,16.0,2.5,Balanced (Newsvendor Optimal),318,25.0,11.0,219.79,175.61,395.4
+TN_SN_COFFEE,Madras Filter Coffee,Snacks,ILLUSTRATIVE_STARTER,8.0,0.8,16.0,2.5,Service-First (Stockout-Min),359,57.0,2.0,501.67,32.12,533.79
+TN_SN_TEA,Masala / Ginger Tea,Snacks,ILLUSTRATIVE_STARTER,5.0,0.5,11.0,2.5,Conservative (Waste-Min),313,6.1,34.8,33.75,383.21,416.96
+TN_SN_TEA,Masala / Ginger Tea,Snacks,ILLUSTRATIVE_STARTER,5.0,0.5,11.0,2.5,Balanced (Newsvendor Optimal),357,25.5,10.2,140.06,111.82,251.89
+TN_SN_TEA,Masala / Ginger Tea,Snacks,ILLUSTRATIVE_STARTER,5.0,0.5,11.0,2.5,Service-First (Stockout-Min),395,55.3,2.0,304.26,22.22,326.48
+TN_SN_MEDU_VADA,Medu Vada,Snacks,ILLUSTRATIVE_STARTER,7.0,1.0,13.0,3.5,Conservative (Waste-Min),208,3.0,15.6,24.12,203.0,227.12
+TN_SN_MEDU_VADA,Medu Vada,Snacks,ILLUSTRATIVE_STARTER,7.0,1.0,13.0,3.5,Balanced (Newsvendor Optimal),226,10.7,5.3,85.88,69.36,155.25
+TN_SN_MEDU_VADA,Medu Vada,Snacks,ILLUSTRATIVE_STARTER,7.0,1.0,13.0,3.5,Service-First (Stockout-Min),245,25.4,1.0,202.91,12.53,215.45
+TN_SN_BONDA,Mysore / Aloo Bonda,Snacks,ILLUSTRATIVE_STARTER,7.5,1.0,12.0,3.0,Conservative (Waste-Min),132,2.8,14.9,23.98,179.06,203.04
+TN_SN_BONDA,Mysore / Aloo Bonda,Snacks,ILLUSTRATIVE_STARTER,7.5,1.0,12.0,3.0,Balanced (Newsvendor Optimal),147,8.9,6.0,75.47,71.75,147.23
+TN_SN_BONDA,Mysore / Aloo Bonda,Snacks,ILLUSTRATIVE_STARTER,7.5,1.0,12.0,3.0,Service-First (Stockout-Min),168,24.7,0.8,210.27,10.06,220.33
+TN_SN_BUTTERMILK,Spiced Buttermilk (Neer Mor),Snacks,ILLUSTRATIVE_STARTER,4.5,0.5,10.0,3.5,Conservative (Waste-Min),130,3.5,19.9,17.62,199.25,216.87
+TN_SN_BUTTERMILK,Spiced Buttermilk (Neer Mor),Snacks,ILLUSTRATIVE_STARTER,4.5,0.5,10.0,3.5,Balanced (Newsvendor Optimal),157,15.8,5.2,78.96,51.91,130.87
+TN_SN_BUTTERMILK,Spiced Buttermilk (Neer Mor),Snacks,ILLUSTRATIVE_STARTER,4.5,0.5,10.0,3.5,Service-First (Stockout-Min),177,31.7,1.1,158.75,11.5,170.25
+TN_SN_BAJJI,Vazhakkai / Chilli Bajji,Snacks,ILLUSTRATIVE_STARTER,7.0,1.0,12.0,3.0,Conservative (Waste-Min),145,3.1,17.3,24.97,207.85,232.82
+TN_SN_BAJJI,Vazhakkai / Chilli Bajji,Snacks,ILLUSTRATIVE_STARTER,7.0,1.0,12.0,3.0,Balanced (Newsvendor Optimal),164,11.0,6.2,87.95,74.32,162.27
+TN_SN_BAJJI,Vazhakkai / Chilli Bajji,Snacks,ILLUSTRATIVE_STARTER,7.0,1.0,12.0,3.0,Service-First (Stockout-Min),186,27.8,1.0,222.43,12.04,234.47

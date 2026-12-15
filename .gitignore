@@ -1,0 +1,22 @@
+# Python / Environments
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+.env
+
+# Runtime DB & Logs
+instance/
+*.db
+*.sqlite3
+*.log
+.pytest_cache/
+.mplconfig/
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

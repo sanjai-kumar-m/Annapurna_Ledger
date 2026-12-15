@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+{% block title %}Data &amp; Reconciliation — {{ app_name }}{% endblock %}
+{% block page_title %}Data Upload, Inventory Reconciliation &amp; Closures{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Upload Canteen CSV / XLSX Records</h2>
+        <p class="card-sub">Required: service_date, meal_slot, item_id, units_prepared, units_sold, leftover_units, price_band, event_flag, day_type</p>
+      </div>
+    </div>
+    <form id="upload-form">
+      <div class="field" style="margin-bottom:12px;">
+        <label for="up-provenance">Record Provenance Tag</label>
+        <select id="up-provenance" name="provenance">
+          <option value="CANTEEN_UPLOADED">Canteen Operational Upload (Option A / Holdout)</option>
+          <option value="OBSERVED_SPOT_COUNT">Genuinely Observed Spot Counts (Option B)</option>
+        </select>
+      </div>
+      <div class="field" style="margin-bottom:14px;">
+        <label for="up-file">Select .CSV or .XLSX File</label>
+        <input id="up-file" name="file" type="file" accept=".csv,.xlsx" required />
+      </div>
+      <button type="submit" class="btn btn-amber">Validate &amp; Ingest File</button>
+    </form>
+    <div id="upload-result" style="margin-top:14px;"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Log Observed Spot Count / Surprising Demand Day</h2>
+        <p class="card-sub">Tags entry strictly as OBSERVED_SPOT_COUNT without altering demo rows</p>
+      </div>
+    </div>
+    <form id="spot-form">
+      <div class="grid-2" style="gap:10px;margin-bottom:10px;">
+        <div class="field">
+          <label for="sp-date">Service Date</label>
+          <input id="sp-date" type="date" required />
+        </div>
+        <div class="field">
+          <label for="sp-item">Menu Item</label>
+          <select id="sp-item" required></select>
+        </div>
+        <div class="field">
+          <label for="sp-slot">Meal Slot</label>
+          <select id="sp-slot">
+            <option value="Breakfast">Breakfast</option>
+            <option value="Lunch">Lunch</option>
+            <option value="Snacks">Snacks</option>
+            <option value="Dinner">Dinner</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sp-day-type">Day Type</label>
+          <select id="sp-day-type">
+            <option value="Weekday">Weekday</option>
+            <option value="Weekend">Weekend</option>
+            <option value="Exam">Exam</option>
+            <option value="Holiday">Holiday</option>
+            <option value="Rainy">Rainy</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sp-prep">Units Prepared</label>
+          <input id="sp-prep" type="number" min="0" required />
+        </div>
+        <div class="field">
+          <label for="sp-sold">Units Sold</label>
+          <input id="sp-sold" type="number" min="0" required />
+        </div>
+        <div class="field">
+          <label for="sp-left">Leftover Units</label>
+          <input id="sp-left" type="number" min="0" required />
+        </div>
+        <div class="field">
+          <label for="sp-event">Event Flag</label>
+          <select id="sp-event">
+            <option value="0">0 (Normal)</option>
+            <option value="1">1 (Campus Event)</option>
+          </select>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label for="sp-notes">Spot Observation / Surprising Demand Note</label>
+        <input id="sp-notes" type="text" placeholder="e.g., Day-1 spot count / Unexpected symposium crowd" required />
+      </div>
+      <button type="submit" class="btn btn-primary">Record Observed Spot Count</button>
+    </form>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Unusual Closure Day Correction (NFR-03)</h2>
+      <p class="card-sub">Mark strike, outage, or emergency closure dates so forecasting excludes them without deleting raw logs</p>
+    </div>
+  </div>
+  <form id="closure-form" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:16px;">
+    <div class="field">
+      <label for="cl-date">Closure Date</label>
+      <input id="cl-date" type="date" required />
+    </div>
+    <div class="field">
+      <label for="cl-slot">Affected Slot</label>
+      <select id="cl-slot">
+        <option value="ALL">ALL Slots</option>
+        <option value="Breakfast">Breakfast</option>
+        <option value="Lunch">Lunch</option>
+        <option value="Snacks">Snacks</option>
+        <option value="Dinner">Dinner</option>
+      </select>
+    </div>
+    <div class="field" style="flex:1;min-width:220px;">
+      <label for="cl-reason">Closure Reason</label>
+      <input id="cl-reason" type="text" placeholder="e.g., Campus power shutdown / unexpected strike" required />
+    </div>
+    <button type="submit" class="btn btn-outline">Mark Unusual Closure</button>
+  </form>
+  <div id="closure-list" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Inventory Reconciliation &amp; Stock-out Censoring Ledger (FR-01 &amp; FR-03)</h2>
+      <p id="ledger-counts" class="card-sub">Loading ledger...</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <select id="ld-status">
+        <option value="ALL">All Statuses</option>
+        <option value="DISCREPANCY">Discrepancies Only</option>
+        <option value="CENSORED">Stock-out Censored Only</option>
+        <option value="MATCH">Matched Only</option>
+      </select>
+      <select id="ld-slot">
+        <option value="ALL">All Slots</option>
+        <option value="Breakfast">Breakfast</option>
+        <option value="Lunch">Lunch</option>
+        <option value="Snacks">Snacks</option>
+        <option value="Dinner">Dinner</option>
+      </select>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Slot</th>
+          <th>Item ID</th>
+          <th>Prep / Sold / Leftover / Other</th>
+          <th>Diff</th>
+          <th>Status &amp; Censoring</th>
+          <th>Provenance</th>
+        </tr>
+      </thead>
+      <tbody id="ledger-tbody">
+        <tr><td colspan="7" style="text-align:center;">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const { apiFetch, escapeHtml, showToast } = window.CanteenUI;
+
+  async function loadMenuDropdown() {
+    const data = await apiFetch("/api/menu?active_only=true");
+    const sel = document.getElementById("sp-item");
+    sel.innerHTML = data.items.map(m =>
+      `<option value="${escapeHtml(m.item_id)}" data-slot="${escapeHtml(m.meal_slot)}" data-band="${escapeHtml(m.price_band)}">${escapeHtml(m.name)} (${escapeHtml(m.meal_slot)})</option>`
+    ).join("");
+    sel.addEventListener("change", () => {
+      const opt = sel.selectedOptions[0];
+      if (opt) document.getElementById("sp-slot").value = opt.dataset.slot;
+    });
+  }
+
+  async function loadLedger() {
+    const params = new URLSearchParams({
+      status: document.getElementById("ld-status").value,
+      meal_slot: document.getElementById("ld-slot").value,
+    });
+    const data = await apiFetch(`/api/data/ledger?${params.toString()}`);
+    const c = data.counts;
+    document.getElementById("ledger-counts").textContent =
+      `Total: ${c.total} · Matched: ${c.match} · Discrepancies: ${c.discrepancy} · Stock-out Censored: ${c.censored} · Observed/Uploaded: ${c.observed}`;
+
+    const clWrap = document.getElementById("closure-list");
+    clWrap.innerHTML = data.closures.length
+      ? data.closures.map(cl => `
+          <span class="badge badge-stone" style="padding:6px 10px;">
+            <strong class="mono">${escapeHtml(cl.closure_date)}</strong> (${escapeHtml(cl.meal_slot)}): ${escapeHtml(cl.reason)}
+            <button data-id="${cl.id}" class="del-closure" style="border:none;background:none;color:var(--crimson-700);cursor:pointer;font-weight:700;margin-left:4px;" title="Remove closure">&times;</button>
+          </span>
+        `).join("")
+      : `<span style="color:var(--ink-muted);font-size:13px;">No unusual closure days marked.</span>`;
+
+    clWrap.querySelectorAll(".del-closure").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        try {
+          const res = await apiFetch(`/api/closures/${btn.dataset.id}`, { method: "DELETE" });
+          showToast(res.message, "success");
+          loadLedger();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    });
+
+    const tbody = document.getElementById("ledger-tbody");
+    tbody.innerHTML = data.rows.length
+      ? data.rows.map(r => `
+          <tr>
+            <td class="mono">${escapeHtml(r.service_date)}</td>
+            <td>${escapeHtml(r.meal_slot)}</td>
+            <td class="mono">${escapeHtml(r.item_id)}</td>
+            <td class="mono">${r.units_prepared} / ${r.units_sold} / ${r.leftover_units} / ${r.other_movement_units}</td>
+            <td class="mono" style="font-weight:700;color:${r.reconciliation_diff === 0 ? 'var(--mint-700)' : 'var(--crimson-700)'};">${r.reconciliation_diff}</td>
+            <td>
+              <span class="badge ${r.reconciliation_status === 'MATCH' ? 'badge-mint' : 'badge-crimson'}">${escapeHtml(r.reconciliation_status)}</span>
+              ${r.stockout_censored ? '<span class="badge badge-saffron">CENSORED</span>' : ''}
+              ${r.is_unusual_closure ? '<span class="badge badge-stone">CLOSURE</span>' : ''}
+            </td>
+            <td><span class="badge ${r.data_provenance === 'SYNTHETIC_DEMO' ? 'badge-amber' : 'badge-mint'}">${escapeHtml(r.data_provenance)}</span></td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="7" style="text-align:center;color:var(--ink-muted);">No matching ledger rows.</td></tr>`;
+  }
+
+  document.getElementById("upload-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fileInput = document.getElementById("up-file");
+    if (!fileInput.files.length) return;
+    const fd = new FormData();
+    fd.append("file", fileInput.files[0]);
+    fd.append("provenance", document.getElementById("up-provenance").value);
+    const out = document.getElementById("upload-result");
+    try {
+      const res = await apiFetch("/api/data/upload", { method: "POST", body: fd });
+      showToast(res.message, "success");
+      out.innerHTML = `
+        <div class="alert alert-info">
+          <strong>Batch ${escapeHtml(res.batch_id)}</strong>: Inserted <strong>${res.inserted_count}</strong> / ${res.summary.total_rows} rows.
+          Discrepancies: ${res.summary.discrepancy_count} · Stock-out Censored: ${res.summary.censored_count} · Rejected Errors: ${res.summary.error_count}.
+          ${res.warnings.slice(0, 5).map(w => `<div style="font-size:12px;margin-top:4px;">&bull; Row ${w.row}: ${escapeHtml(w.message)}</div>`).join("")}
+        </div>
+      `;
+      loadLedger();
+    } catch (err) {
+      showToast(err.message, "error");
+      out.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+    }
+  });
+
+  document.getElementById("spot-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const sel = document.getElementById("sp-item");
+    const opt = sel.selectedOptions[0];
+    try {
+      const res = await apiFetch("/api/data/spot-count", {
+        method: "POST",
+        body: JSON.stringify({
+          service_date: document.getElementById("sp-date").value,
+          item_id: sel.value,
+          meal_slot: document.getElementById("sp-slot").value,
+          price_band: opt ? opt.dataset.band : "Standard",
+          day_type: document.getElementById("sp-day-type").value,
+          units_prepared: Number(document.getElementById("sp-prep").value),
+          units_sold: Number(document.getElementById("sp-sold").value),
+          leftover_units: Number(document.getElementById("sp-left").value),
+          event_flag: Number(document.getElementById("sp-event").value),
+          notes: document.getElementById("sp-notes").value,
+        }),
+      });
+      showToast(res.message, "success");
+      loadLedger();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  document.getElementById("closure-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const res = await apiFetch("/api/closures", {
+        method: "POST",
+        body: JSON.stringify({
+          closure_date: document.getElementById("cl-date").value,
+          meal_slot: document.getElementById("cl-slot").value,
+          reason: document.getElementById("cl-reason").value,
+        }),
+      });
+      showToast(res.message, "success");
+      document.getElementById("cl-reason").value = "";
+      loadLedger();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  document.getElementById("ld-status").addEventListener("change", loadLedger);
+  document.getElementById("ld-slot").addEventListener("change", loadLedger);
+  loadMenuDropdown();
+  loadLedger();
+})();
+</script>
+{% endblock %}

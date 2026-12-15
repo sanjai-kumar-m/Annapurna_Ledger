@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}What-If Simulator — {{ app_name }}{% endblock %}
+{% block page_title %}Three-Policy Waste &amp; Lost-Sales Simulator (FR-04 &amp; NFR-02){% endblock %}
+
+{% block content %}
+<div class="provenance-banner" role="note">
+  <div>
+    <strong>Simulation Mode Notice:</strong> All figures below are deterministic analytical expectations over the forecast demand distribution under declared unit cost, disposal cost, shortage penalty, and single-service horizon assumptions (NFR-02).
+  </div>
+  <span class="badge badge-sky">SIMULATED TRADE-OFF</span>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Scenario &amp; Penalty Controls</h2>
+        <p class="card-sub">Adjust demand shock, event status, or mentor shortage penalty in real time</p>
+      </div>
+    </div>
+    <div class="grid-2" style="gap:12px;">
+      <div class="field">
+        <label for="sim-item">Menu Item</label>
+        <select id="sim-item"></select>
+      </div>
+      <div class="field">
+        <label for="sim-date">Target Date</label>
+        <input id="sim-date" type="date" />
+      </div>
+      <div class="field">
+        <label for="sim-event">Event Toggle</label>
+        <select id="sim-event">
+          <option value="0">0 (Event Cancelled / Normal)</option>
+          <option value="1">1 (Event Scheduled)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="sim-daytype">Day Type</label>
+        <select id="sim-daytype">
+          <option value="Weekday">Weekday</option>
+          <option value="Weekend">Weekend</option>
+          <option value="Exam">Exam</option>
+          <option value="Rainy">Rainy</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="sim-mult">Demand Multiplier: <span id="sim-mult-val" class="mono">1.00x</span></label>
+        <input id="sim-mult" type="range" min="0.5" max="1.8" step="0.05" value="1.0" />
+      </div>
+      <div class="field">
+        <label for="sim-shortage">Shortage Penalty (&#8377;/unit): <span id="sim-shortage-val" class="mono">&#8377;25</span></label>
+        <input id="sim-shortage" type="range" min="5" max="90" step="1" value="25" />
+      </div>
+      <div class="field">
+        <label for="sim-cost">Unit Prep Cost (&#8377;/unit)</label>
+        <input id="sim-cost" type="number" step="0.5" min="0" />
+      </div>
+      <div class="field">
+        <label for="sim-waste">Waste Disposal Cost (&#8377;/unit)</label>
+        <input id="sim-waste" type="number" step="0.5" min="0" />
+      </div>
+      <div class="field">
+        <label for="sim-custom">Optional Custom Prep Qty</label>
+        <input id="sim-custom" type="number" min="0" placeholder="Leave blank or test qty" />
+      </div>
+    </div>
+    <div style="margin-top:14px;">
+      <button id="sim-run-btn" class="btn btn-amber" type="button">Run Three-Policy Simulation</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Expected Waste Cost vs. Shortage Cost by Policy</h2>
+        <p id="sim-best-policy" class="card-sub">Calculating optimal policy...</p>
+      </div>
+    </div>
+    <div class="chart-box">
+      <canvas id="sim-chart"></canvas>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Three-Policy Comparison &amp; Declared Assumptions</h2>
+      <p id="sim-assumptions" class="card-sub"></p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Policy</th>
+          <th>Target Quantile</th>
+          <th>Prep Qty</th>
+          <th>Exp. Sold</th>
+          <th>Exp. Waste Units (%)</th>
+          <th>Exp. Lost Sales</th>
+          <th>Waste Cost (&#8377;)</th>
+          <th>Shortage Cost (&#8377;)</th>
+          <th>Total Exp. Cost (&#8377;)</th>
+        </tr>
+      </thead>
+      <tbody id="sim-tbody"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const { apiFetch, escapeHtml, showToast } = window.CanteenUI;
+  let menuItems = [];
+  let simChart = null;
+
+  async function initSim() {
+    const data = await apiFetch("/api/menu?active_only=true");
+    menuItems = data.items;
+    const sel = document.getElementById("sim-item");
+    sel.innerHTML = menuItems.map(m =>
+      `<option value="${escapeHtml(m.item_id)}">${escapeHtml(m.name)} (${escapeHtml(m.meal_slot)})</option>`
+    ).join("");
+    syncItemDefaults();
+    await runSim();
+  }
+
+  function syncItemDefaults() {
+    const item = menuItems.find(m => m.item_id === document.getElementById("sim-item").value);
+    if (!item) return;
+    document.getElementById("sim-cost").value = item.unit_cost;
+    document.getElementById("sim-waste").value = item.waste_disposal_cost;
+    document.getElementById("sim-shortage").value = item.shortage_penalty;
+    document.getElementById("sim-shortage-val").textContent = `₹${item.shortage_penalty}`;
+  }
+
+  async function runSim() {
+    try {
+      const payload = {
+        item_id: document.getElementById("sim-item").value,
+        target_date: document.getElementById("sim-date").value || null,
+        event_flag: Number(document.getElementById("sim-event").value),
+        day_type: document.getElementById("sim-daytype").value,
+        demand_multiplier: Number(document.getElementById("sim-mult").value),
+        unit_cost: Number(document.getElementById("sim-cost").value),
+        waste_disposal_cost: Number(document.getElementById("sim-waste").value),
+        shortage_penalty: Number(document.getElementById("sim-shortage").value),
+        custom_qty: document.getElementById("sim-custom").value,
+      };
+      const res = await apiFetch("/api/simulate", { method: "POST", body: JSON.stringify(payload) });
+      if (!document.getElementById("sim-date").value) {
+        document.getElementById("sim-date").value = res.forecast.target_date;
+      }
+
+      const a = res.declared_assumptions;
+      document.getElementById("sim-best-policy").textContent =
+        `Lowest Expected Total Cost: ${res.lowest_cost_policy} · Adjusted Forecast p50=${res.recommendation.adjusted_p50} (±${res.recommendation.sigma})`;
+      document.getElementById("sim-assumptions").textContent =
+        `Declared Assumptions (NFR-02): Unit Cost=₹${a.unit_cost}, Disposal=₹${a.waste_disposal_cost}, Shortage Penalty=₹${a.shortage_penalty}, Shelf-Life=${a.perishability_hours}h, Capacity=${a.max_daily_capacity}, Carryover=${a.carryover_allowed}, Horizon=${a.horizon_services} service.`;
+
+      renderChart(res.policies);
+      document.getElementById("sim-tbody").innerHTML = res.policies.map(p => `
+        <tr>
+          <td><strong>${escapeHtml(p.policy_name)}</strong></td>
+          <td class="mono">${escapeHtml(p.target_quantile)}</td>
+          <td class="mono" style="font-weight:700;">${p.prep_qty}</td>
+          <td class="mono">${p.expected_sold_units}</td>
+          <td class="mono">${p.expected_waste_units} (${p.waste_rate_pct}%)</td>
+          <td class="mono">${p.expected_lost_sales_units}</td>
+          <td class="mono">&#8377;${p.expected_waste_cost.toFixed(2)}</td>
+          <td class="mono">&#8377;${p.expected_shortage_cost.toFixed(2)}</td>
+          <td class="mono" style="font-weight:700;color:var(--forest-900);">&#8377;${p.expected_total_cost.toFixed(2)}</td>
+        </tr>
+      `).join("");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  function renderChart(policies) {
+    const ctx = document.getElementById("sim-chart").getContext("2d");
+    if (simChart) simChart.destroy();
+    simChart = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: policies.map(p => p.policy_name),
+        datasets: [
+          { label: "Expected Waste Cost (₹)", data: policies.map(p => p.expected_waste_cost), backgroundColor: "#d97706" },
+          { label: "Expected Shortage Cost (₹)", data: policies.map(p => p.expected_shortage_cost), backgroundColor: "#b91c1c" },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "bottom" } },
+        scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },
+      },
+    });
+  }
+
+  document.getElementById("sim-item").addEventListener("change", () => { syncItemDefaults(); runSim(); });
+  document.getElementById("sim-mult").addEventListener("input", (e) => {
+    document.getElementById("sim-mult-val").textContent = `${Number(e.target.value).toFixed(2)}x`;
+  });
+  document.getElementById("sim-shortage").addEventListener("input", (e) => {
+    document.getElementById("sim-shortage-val").textContent = `₹${e.target.value}`;
+  });
+  document.getElementById("sim-mult").addEventListener("change", runSim);
+  document.getElementById("sim-shortage").addEventListener("change", runSim);
+  document.getElementById("sim-event").addEventListener("change", runSim);
+  document.getElementById("sim-daytype").addEventListener("change", runSim);
+  document.getElementById("sim-run-btn").addEventListener("click", runSim);
+
+  initSim();
+})();
+</script>
+{% endblock %}

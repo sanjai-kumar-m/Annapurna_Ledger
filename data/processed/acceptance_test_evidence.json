@@ -1,0 +1,91 @@
+{
+  "all_passed": true,
+  "tests": [
+    {
+      "test_id": "AT-01",
+      "title": "Stock-out Censoring Detection & Demand Uplift",
+      "requirement": "FR-03 / AT-01",
+      "passed": true,
+      "evidence": {
+        "item_id": "TN_SN_TEA",
+        "meal_slot": "Snacks",
+        "service_date": "2026-11-26",
+        "stockout_censored_flag": true,
+        "observed_units_sold": 410.0,
+        "censoring_adjusted_effective_demand": 500.2,
+        "uplift_units": 90.2,
+        "total_censored_records_in_dataset": 717
+      },
+      "conclusion": "Verified: TN_SN_TEA (Snacks, 2026-11-26) sold out (410 units, 0 leftover). System flagged stockout_censored=True and adjusted training demand to 500.2 instead of assuming observed sales equal unconstrained demand."
+    },
+    {
+      "test_id": "AT-02",
+      "title": "Cancelled Event Forecast & Prep Quantity Sensitivity",
+      "requirement": "FR-02 / FR-04 / AT-02",
+      "passed": true,
+      "evidence": {
+        "item_id": "TN_LN_VEG_BIRYANI",
+        "meal_slot": "Lunch",
+        "target_date": "2026-12-07",
+        "event_scheduled": {
+          "event_flag": 1,
+          "forecast_p50": 279.1,
+          "recommended_qty": 280
+        },
+        "event_cancelled": {
+          "event_flag": 0,
+          "forecast_p50": 229.0,
+          "recommended_qty": 230
+        },
+        "delta_forecast_p50": -50.1,
+        "delta_recommended_qty": -50
+      },
+      "conclusion": "Verified: Cancelling the planned event on 2026-12-07 for TN_LN_VEG_BIRYANI reduced forecast p50 from 279.1 to 229.0 and lowered recommended prep from 280 to 230 units."
+    },
+    {
+      "test_id": "AT-03",
+      "title": "Shortage Penalty Sensitivity & Waste-vs-Shortage Trade-off",
+      "requirement": "FR-04 / NFR-02 / AT-03",
+      "passed": true,
+      "evidence": {
+        "item_id": "TN_LN_SAMBAR_RICE",
+        "meal_slot": "Lunch",
+        "unit_cost": 21.0,
+        "waste_disposal_cost": 3.0,
+        "scenarios": [
+          {
+            "shortage_penalty": 10.0,
+            "critical_ratio": 0.294,
+            "recommended_qty": 225,
+            "expected_waste_units": 4.2,
+            "expected_lost_sales_units": 15.9,
+            "expected_waste_cost": 100.97,
+            "expected_shortage_cost": 159.07,
+            "expected_total_cost": 260.04
+          },
+          {
+            "shortage_penalty": 28.0,
+            "critical_ratio": 0.538,
+            "recommended_qty": 239,
+            "expected_waste_units": 10.1,
+            "expected_lost_sales_units": 7.8,
+            "expected_waste_cost": 241.24,
+            "expected_shortage_cost": 217.05,
+            "expected_total_cost": 458.29
+          },
+          {
+            "shortage_penalty": 65.0,
+            "critical_ratio": 0.73,
+            "recommended_qty": 250,
+            "expected_waste_units": 17.0,
+            "expected_lost_sales_units": 3.7,
+            "expected_waste_cost": 409.15,
+            "expected_shortage_cost": 243.62,
+            "expected_total_cost": 652.77
+          }
+        ]
+      },
+      "conclusion": "Verified: Raising shortage penalty on TN_LN_SAMBAR_RICE from \u20b910 to \u20b965 shifted Newsvendor critical ratio from 0.294 to 0.73, increasing recommended prep from 225 to 250 units and reducing expected lost sales from 15.9 to 3.7 units."
+    }
+  ]
+}

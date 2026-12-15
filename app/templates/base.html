@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}" />
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/design-system.css') }}" />
+  <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+    <aside id="sidebar" class="sidebar" aria-label="Main navigation">
+      <div class="brand-header">
+        <div class="brand-mark">A</div>
+        <div>
+          <div class="brand-title">{{ app_name }}</div>
+          <div class="brand-sub">ML-05 Kitchen Ops</div>
+        </div>
+      </div>
+
+      <ul class="nav-list">
+        <li class="nav-item">
+          <a class="nav-link {% if active_page == 'dashboard' %}active{% endif %}" href="{{ url_for('pages.dashboard') }}">
+            <span>Overview</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if active_page == 'menu' %}active{% endif %}" href="{{ url_for('pages.menu') }}">
+            <span>South Indian Menu</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if active_page == 'data_quality' %}active{% endif %}" href="{{ url_for('pages.data_quality') }}">
+            <span>Data &amp; Reconciliation</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if active_page == 'forecasting' %}active{% endif %}" href="{{ url_for('pages.forecasting') }}">
+            <span>Demand Forecasting</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if active_page == 'recommendations' %}active{% endif %}" href="{{ url_for('pages.recommendations') }}">
+            <span>Prep &amp; Overrides</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if active_page == 'simulator' %}active{% endif %}" href="{{ url_for('pages.simulator') }}">
+            <span>What-If Simulator</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if active_page == 'reports' %}active{% endif %}" href="{{ url_for('pages.reports') }}">
+            <span>Reports &amp; Tests</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if active_page == 'settings' %}active{% endif %}" href="{{ url_for('pages.settings') }}">
+            <span>Settings &amp; Audit</span>
+          </a>
+        </li>
+      </ul>
+
+      <div class="sidebar-footer">
+        <div class="user-pill">
+          <div>
+            <div style="font-weight:600;color:#fff;">{{ current_user.username }}</div>
+            <div style="font-size:11px;color:rgba(255,255,255,0.6);">
+              {% if is_demo_user %}DEMO-ONLY ACCOUNT{% else %}Primary Manager{% endif %}
+            </div>
+          </div>
+          <span class="badge {% if is_demo_user %}badge-amber{% else %}badge-mint{% endif %}">
+            {% if is_demo_user %}DEMO{% else %}ADMIN{% endif %}
+          </span>
+        </div>
+        <form method="POST" action="{{ url_for('pages.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="btn btn-outline btn-sm" style="width:100%;background:rgba(255,255,255,0.08);color:#fff;border-color:rgba(255,255,255,0.2);">
+            Sign Out
+          </button>
+        </form>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" class="mobile-menu-btn" type="button" aria-label="Toggle navigation">&#9776;</button>
+          <h1 class="page-heading">{% block page_title %}Operations Overview{% endblock %}</h1>
+        </div>
+        <div class="topbar-badges">
+          <span class="badge badge-stone mono">Team: {{ team_id }}</span>
+          <span class="badge badge-stone">Mentor: {{ mentor_name }}</span>
+          {% if is_demo_user %}
+          <span class="badge badge-amber">Demo Credential Active</span>
+          {% endif %}
+        </div>
+      </header>
+
+      <main class="content-wrap">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

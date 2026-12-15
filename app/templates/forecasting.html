@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+{% block title %}Demand Forecasting — {{ app_name }}{% endblock %}
+{% block page_title %}Demand Forecasting &amp; Uncertainty (FR-02 &amp; FR-05){% endblock %}
+
+{% block content %}
+<div class="filter-bar">
+  <div class="field" style="min-width:220px;">
+    <label for="fc-item">Menu Item</label>
+    <select id="fc-item"></select>
+  </div>
+  <div class="field">
+    <label for="fc-date">Forecast Start Date</label>
+    <input id="fc-date" type="date" />
+  </div>
+  <div class="field">
+    <label for="fc-horizon">Horizon (Days)</label>
+    <select id="fc-horizon">
+      <option value="3">3 Days</option>
+      <option value="7" selected>7 Days</option>
+      <option value="14">14 Days</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="fc-event">Next-Service Event</label>
+    <select id="fc-event">
+      <option value="0">0 (No Event)</option>
+      <option value="1">1 (Campus Event)</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="fc-daytype">Day-1 Type Override</label>
+    <select id="fc-daytype">
+      <option value="">Auto (Weekday/Weekend)</option>
+      <option value="Weekday">Weekday</option>
+      <option value="Weekend">Weekend</option>
+      <option value="Exam">Exam</option>
+      <option value="Rainy">Rainy</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="fc-prov">Training Data Scope</label>
+    <select id="fc-prov">
+      <option value="ALL">All Records (Demo + Observed)</option>
+      <option value="OBSERVED_ONLY">Observed Only</option>
+    </select>
+  </div>
+  <button id="fc-run" class="btn btn-primary" type="button">Update Forecast</button>
+  <button id="fc-retrain" class="btn btn-outline" type="button">Retrain ML Bundle</button>
+</div>
+
+<div id="fc-warning" class="provenance-banner" style="display:none;"></div>
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 id="fc-chart-title" class="card-title">Historical Demand &amp; Forecast Uncertainty Band [p10, p50, p90]</h2>
+      <p id="fc-chart-sub" class="card-sub">Comparing ML point forecast against Seasonal/Rolling Baseline</p>
+    </div>
+    <span id="fc-mode-badge" class="badge badge-mint">ML READY</span>
+  </div>
+  <div class="chart-box" style="height:340px;">
+    <canvas id="fc-chart"></canvas>
+  </div>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Chronological Holdout Model Comparison (FR-02)</h2>
+        <p id="fc-split-sub" class="card-sub">Strict time-ordered 80/20 evaluation (zero future leakage)</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>MAE</th>
+            <th>RMSE</th>
+            <th>WAPE %</th>
+            <th>Bias</th>
+          </tr>
+        </thead>
+        <tbody id="fc-leaderboard"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Holdout Error Breakdown by Day &amp; Censoring Subset</h2>
+        <p class="card-sub">Baseline vs. Selected ML across calendar regimes</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Subset</th>
+            <th>Rows</th>
+            <th>Baseline MAE / RMSE</th>
+            <th>ML MAE / RMSE</th>
+          </tr>
+        </thead>
+        <tbody id="fc-subsets"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-header">
+    <h2 class="card-title">Horizon Forecast Table</h2>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Target Date</th>
+          <th>Mode</th>
+          <th>Baseline p50</th>
+          <th>ML p50</th>
+          <th>Uncertainty [p10 – p90]</th>
+          <th>Std (&sigma;)</th>
+          <th>Provenance</th>
+        </tr>
+      </thead>
+      <tbody id="fc-horizon-body"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const { apiFetch, escapeHtml, showToast } = window.CanteenUI;
+  let fcChart = null;
+
+  async function initItems() {
+    const data = await apiFetch("/api/menu?active_only=true");
+    const sel = document.getElementById("fc-item");
+    sel.innerHTML = data.items.map(m =>
+      `<option value="${escapeHtml(m.item_id)}">${escapeHtml(m.name)} (${escapeHtml(m.meal_slot)})</option>`
+    ).join("");
+    await loadForecast();
+  }
+
+  async function loadForecast() {
+    const params = new URLSearchParams({
+      item_id: document.getElementById("fc-item").value || "TN_BF_IDLI",
+      target_date: document.getElementById("fc-date").value || "",
+      horizon: document.getElementById("fc-horizon").value,
+      event_flag: document.getElementById("fc-event").value,
+      day_type: document.getElementById("fc-daytype").value,
+      provenance: document.getElementById("fc-prov").value,
+    });
+    try {
+      const data = await apiFetch(`/api/forecast?${params.toString()}`);
+      const warnBox = document.getElementById("fc-warning");
+      if (!data.has_data) {
+        warnBox.style.display = "flex";
+        warnBox.innerHTML = `<strong>No Training Data:</strong> ${escapeHtml(data.message)}`;
+        return;
+      }
+
+      const f0 = data.forecasts[0];
+      if (!document.getElementById("fc-date").value && f0) {
+        document.getElementById("fc-date").value = f0.target_date;
+      }
+
+      if (f0.trust_warning) {
+        warnBox.style.display = "flex";
+        warnBox.innerHTML = `<div><strong>Model Trust &amp; Provenance Notice:</strong> ${escapeHtml(f0.trust_warning)}</div><span class="badge badge-amber">${escapeHtml(f0.provenance)}</span>`;
+      } else {
+        warnBox.style.display = "none";
+      }
+
+      document.getElementById("fc-chart-title").textContent = `${data.item.name} (${data.item.meal_slot}) — Demand & Uncertainty`;
+      document.getElementById("fc-mode-badge").textContent = f0.forecast_mode;
+      document.getElementById("fc-mode-badge").className =
+        `badge ${f0.forecast_mode.startsWith("ML") ? "badge-mint" : "badge-saffron"}`;
+
+      renderChart(data.history, data.forecasts);
+      renderModels(data.model_info);
+      renderHorizonTable(data.forecasts);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  function renderChart(hist, forecasts) {
+    const labels = [...hist.map(h => h.date.slice(5)), ...forecasts.map(f => f.target_date.slice(5))];
+    const nH = hist.length;
+    const pad = Array(nH).fill(null);
+
+    const soldSeries = [...hist.map(h => h.units_sold), ...Array(forecasts.length).fill(null)];
+    const mlSeries = [...pad, ...forecasts.map(f => f.p50)];
+    const baseSeries = [...pad, ...forecasts.map(f => f.baseline_p50)];
+    const p10Series = [...pad, ...forecasts.map(f => f.p10)];
+    const p90Series = [...pad, ...forecasts.map(f => f.p90)];
+
+    const ctx = document.getElementById("fc-chart").getContext("2d");
+    if (fcChart) fcChart.destroy();
+    fcChart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          { label: "Historical Observed Sold", data: soldSeries, borderColor: "#132a21", borderWidth: 2, tension: 0.25 },
+          { label: "Forecast p90 (Upper)", data: p90Series, borderColor: "rgba(217,119,6,0.3)", borderDash: [4,4], fill: false, pointRadius: 0 },
+          { label: "Forecast p10 (Lower)", data: p10Series, borderColor: "rgba(217,119,6,0.3)", backgroundColor: "rgba(217,119,6,0.14)", borderDash: [4,4], fill: "-1", pointRadius: 0 },
+          { label: "Forecast p50 (ML / Active)", data: mlSeries, borderColor: "#d97706", borderWidth: 3, tension: 0.2 },
+          { label: "Seasonal/Rolling Baseline", data: baseSeries, borderColor: "#0369a1", borderDash: [6,4], borderWidth: 2, tension: 0.2 },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "bottom" } },
+        scales: { y: { beginAtZero: true } },
+      },
+    });
+  }
+
+  function renderModels(info) {
+    const mi = info.model_comparison || [];
+    document.getElementById("fc-split-sub").textContent =
+      `Train: ${info.train_rows} rows (${(info.train_date_range || []).join(" to ")}) · Holdout: ${info.holdout_rows} rows (${(info.holdout_date_range || []).join(" to ")})`;
+
+    document.getElementById("fc-leaderboard").innerHTML = mi.length
+      ? mi.map(m => `
+          <tr>
+            <td><strong>${escapeHtml(m.model_name)}</strong> ${m.model_name === info.best_model_name ? '<span class="badge badge-mint">BEST</span>' : ''}</td>
+            <td class="mono">${m.mae}</td>
+            <td class="mono">${m.rmse}</td>
+            <td class="mono">${m.wape_pct}%</td>
+            <td class="mono">${m.bias >= 0 ? '+' : ''}${m.bias}</td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="5">Insufficient history for holdout comparison.</td></tr>`;
+
+    const subs = info.subset_errors || [];
+    document.getElementById("fc-subsets").innerHTML = subs.length
+      ? subs.map(s => `
+          <tr>
+            <td><strong>${escapeHtml(s.subset)}</strong></td>
+            <td class="mono">${s.count}</td>
+            <td class="mono">${s.baseline_mae} / ${s.baseline_rmse}</td>
+            <td class="mono">${s.ml_mae} / ${s.ml_rmse}</td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="4">No holdout subset breakdown available.</td></tr>`;
+  }
+
+  function renderHorizonTable(forecasts) {
+    document.getElementById("fc-horizon-body").innerHTML = forecasts.map(f => `
+      <tr>
+        <td class="mono">${escapeHtml(f.target_date)}</td>
+        <td><span class="badge ${f.forecast_mode.startsWith('ML') ? 'badge-mint' : 'badge-saffron'}">${escapeHtml(f.forecast_mode)}</span></td>
+        <td class="mono">${f.baseline_p50}</td>
+        <td class="mono" style="font-weight:700;">${f.p50}</td>
+        <td class="mono">[${f.p10} – ${f.p90}]</td>
+        <td class="mono">&plusmn;${f.uncertainty_std}</td>
+        <td><span class="badge badge-stone">${escapeHtml(f.provenance)}</span></td>
+      </tr>
+    `).join("");
+  }
+
+  document.getElementById("fc-run").addEventListener("click", loadForecast);
+  document.getElementById("fc-item").addEventListener("change", loadForecast);
+  document.getElementById("fc-retrain").addEventListener("click", async () => {
+    try {
+      const res = await apiFetch("/api/model/retrain", { method: "POST", body: "{}" });
+      showToast(`${res.message} Best: ${res.best_model_name}`, "success");
+      loadForecast();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  initItems();
+})();
+</script>
+{% endblock %}

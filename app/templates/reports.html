@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Reports &amp; Acceptance Tests — {{ app_name }}{% endblock %}
+{% block page_title %}Filterable Reports, Exports &amp; Acceptance Tests{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Mandatory Acceptance Test Verification (AT-01, AT-02, AT-03)</h2>
+      <p class="card-sub">Execute live reproducible backend checks for stock-out censoring, cancelled events, and shortage penalty sensitivity</p>
+    </div>
+    <button id="run-at-btn" class="btn btn-amber" type="button">Run Acceptance Suite Now</button>
+  </div>
+  <div id="at-results" style="display:grid;gap:12px;">
+    <div class="empty-state">Click "Run Acceptance Suite Now" to execute live backend verification and inspect reproducible evidence.</div>
+  </div>
+</section>
+
+<div class="filter-bar">
+  <div class="field">
+    <label for="rp-start">Start Date</label>
+    <input id="rp-start" type="date" />
+  </div>
+  <div class="field">
+    <label for="rp-end">End Date</label>
+    <input id="rp-end" type="date" />
+  </div>
+  <div class="field">
+    <label for="rp-slot">Meal Slot</label>
+    <select id="rp-slot">
+      <option value="ALL">All Slots</option>
+      <option value="Breakfast">Breakfast</option>
+      <option value="Lunch">Lunch</option>
+      <option value="Snacks">Snacks</option>
+      <option value="Dinner">Dinner</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="rp-item">Item</label>
+    <select id="rp-item"><option value="ALL">All Items</option></select>
+  </div>
+  <div class="field">
+    <label for="rp-prov">Provenance</label>
+    <select id="rp-prov">
+      <option value="ALL">All Records</option>
+      <option value="OBSERVED_ONLY">Observed Only</option>
+      <option value="DEMO_ONLY">Synthetic Demo Only</option>
+    </select>
+  </div>
+  <button id="rp-filter-btn" class="btn btn-primary" type="button">Apply Filters</button>
+  <button id="rp-csv-btn" class="btn btn-outline" type="button">Export CSV</button>
+  <button id="rp-xlsx-btn" class="btn btn-outline" type="button">Export Excel (.xlsx)</button>
+</div>
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Filtered Service &amp; Waste Report</h2>
+      <p id="rp-summary" class="card-sub">Loading summary...</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Slot</th>
+          <th>Item ID</th>
+          <th>Prepared</th>
+          <th>Sold</th>
+          <th>Leftover</th>
+          <th>Day / Event</th>
+          <th>Reconciliation</th>
+          <th>Provenance</th>
+        </tr>
+      </thead>
+      <tbody id="rp-tbody"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const { apiFetch, escapeHtml, showToast } = window.CanteenUI;
+
+  async function initFilters() {
+    const data = await apiFetch("/api/menu");
+    const sel = document.getElementById("rp-item");
+    sel.innerHTML = `<option value="ALL">All Items</option>` +
+      data.items.map(m => `<option value="${escapeHtml(m.item_id)}">${escapeHtml(m.name)} (${escapeHtml(m.meal_slot)})</option>`).join("");
+    loadReport();
+  }
+
+  function getQuery() {
+    return new URLSearchParams({
+      start_date: document.getElementById("rp-start").value || "",
+      end_date: document.getElementById("rp-end").value || "",
+      meal_slot: document.getElementById("rp-slot").value,
+      item_id: document.getElementById("rp-item").value,
+      provenance: document.getElementById("rp-prov").value,
+    });
+  }
+
+  async function loadReport() {
+    try {
+      const data = await apiFetch(`/api/reports/records?${getQuery().toString()}`);
+      const s = data.summary;
+      document.getElementById("rp-summary").textContent =
+        `${s.count} matching rows · Prepared: ${s.prepared} · Sold: ${s.sold} · Leftover: ${s.leftover} · Waste Rate: ${s.waste_rate_pct || 0}%`;
+
+      document.getElementById("rp-tbody").innerHTML = data.rows.length
+        ? data.rows.map(r => `
+            <tr>
+              <td class="mono">${escapeHtml(r.service_date)}</td>
+              <td>${escapeHtml(r.meal_slot)}</td>
+              <td class="mono">${escapeHtml(r.item_id)}</td>
+              <td class="mono">${r.units_prepared}</td>
+              <td class="mono">${r.units_sold}</td>
+              <td class="mono">${r.leftover_units}</td>
+              <td>${escapeHtml(r.day_type)} ${r.event_flag ? '<span class="badge badge-sky">EVENT</span>' : ''}</td>
+              <td><span class="badge ${r.reconciliation_status === 'MATCH' ? 'badge-mint' : 'badge-crimson'}">${escapeHtml(r.reconciliation_status)}</span></td>
+              <td><span class="badge ${r.data_provenance === 'SYNTHETIC_DEMO' ? 'badge-amber' : 'badge-mint'}">${escapeHtml(r.data_provenance)}</span></td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="9" style="text-align:center;color:var(--ink-muted);">No records match these filters.</td></tr>`;
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  document.getElementById("run-at-btn").addEventListener("click", async () => {
+    const out = document.getElementById("at-results");
+    out.innerHTML = `<div style="padding:12px;">Running live acceptance suite...</div>`;
+    try {
+      const res = await apiFetch("/api/acceptance/run", { method: "POST", body: "{}" });
+      out.innerHTML = res.tests.map(t => `
+        <div style="border:1px solid var(--border-stone);border-radius:10px;padding:14px;background:var(--parchment-100);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong>${escapeHtml(t.test_id)}: ${escapeHtml(t.title)}</strong>
+            <span class="badge ${t.passed ? 'badge-mint' : 'badge-crimson'}">${t.passed ? 'PASSED' : 'FAILED'}</span>
+          </div>
+          <p style="margin:0 0 8px;font-size:13.5px;">${escapeHtml(t.conclusion)}</p>
+          <pre class="mono" style="font-size:11.5px;background:#fff;padding:10px;border-radius:6px;overflow-x:auto;margin:0;border:1px solid var(--border-stone);">${escapeHtml(JSON.stringify(t.evidence, null, 2))}</pre>
+        </div>
+      `).join("");
+      showToast(res.all_passed ? "All 3 Acceptance Tests passed!" : "Some tests failed.", res.all_passed ? "success" : "error");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  document.getElementById("rp-filter-btn").addEventListener("click", loadReport);
+  document.getElementById("rp-csv-btn").addEventListener("click", () => {
+    const q = getQuery();
+    q.set("format", "csv");
+    window.location.href = `/api/reports/export?${q.toString()}`;
+  });
+  document.getElementById("rp-xlsx-btn").addEventListener("click", () => {
+    const q = getQuery();
+    q.set("format", "xlsx");
+    window.location.href = `/api/reports/export?${q.toString()}`;
+  });
+
+  initFilters();
+})();
+</script>
+{% endblock %}

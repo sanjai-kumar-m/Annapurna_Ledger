@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+{% block title %}South Indian Menu — {{ app_name }}{% endblock %}
+{% block page_title %}Tamil Nadu / South Indian Menu Catalog{% endblock %}
+
+{% block content %}
+<div class="provenance-banner" role="note">
+  <div>
+    <strong>Illustrative Starter Catalog:</strong> Pre-loaded Tamil Nadu canteen items carry sample prices, unit costs, and shortage penalties tagged
+    <span class="badge badge-saffron">ILLUSTRATIVE_STARTER</span>. Confirm or edit item economics before relying on live prep advice.
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <button id="menu-confirm-all-btn" class="btn btn-amber btn-sm" type="button">Confirm All Active Starter Items</button>
+    <button id="menu-add-btn" class="btn btn-primary btn-sm" type="button">+ Add Menu Item</button>
+  </div>
+</div>
+
+<div class="filter-bar">
+  <div class="field" style="flex:1;min-width:210px;">
+    <label for="menu-search">Search Name / Tamil Name / ID</label>
+    <input id="menu-search" type="text" placeholder="e.g., Idli, இட்லி, Biryani, Coffee..." />
+  </div>
+  <div class="field">
+    <label for="menu-slot">Meal Slot</label>
+    <select id="menu-slot">
+      <option value="ALL">All Slots</option>
+      <option value="Breakfast">Breakfast</option>
+      <option value="Lunch">Lunch</option>
+      <option value="Snacks">Snacks</option>
+      <option value="Dinner">Dinner (Optional)</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="menu-active">Status</label>
+    <select id="menu-active">
+      <option value="false">All Items</option>
+      <option value="true">Active Only</option>
+    </select>
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Configurable Menu &amp; Cost Matrix</h2>
+      <p id="menu-slot-status" class="card-sub">Loading menu configuration...</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Item &amp; Local Name</th>
+          <th>Slot / Category</th>
+          <th>Price / Cost</th>
+          <th>Waste / Shortage</th>
+          <th>Shelf-Life &amp; Cap</th>
+          <th>Governance Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="menu-tbody">
+        <tr><td colspan="7" style="text-align:center;">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Add / Edit Modal -->
+<div id="menu-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="menu-modal-title">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h3 id="menu-modal-title" style="margin:0;">Edit Menu Item</h3>
+      <button id="menu-modal-close" class="btn btn-outline btn-sm" type="button">Close</button>
+    </div>
+    <form id="menu-form">
+      <input type="hidden" id="m-pk" />
+      <div class="grid-2" style="gap:12px;margin-bottom:12px;">
+        <div class="field">
+          <label for="m-item-id">Item ID</label>
+          <input id="m-item-id" type="text" required placeholder="TN_BF_PONGAL" />
+        </div>
+        <div class="field">
+          <label for="m-name">English Name</label>
+          <input id="m-name" type="text" required />
+        </div>
+        <div class="field">
+          <label for="m-local">Tamil / Local Name</label>
+          <input id="m-local" type="text" placeholder="வெண் பொங்கல்" />
+        </div>
+        <div class="field">
+          <label for="m-category">Category</label>
+          <input id="m-category" type="text" required placeholder="Tiffin / Rice Meal / Snack / Beverage" />
+        </div>
+        <div class="field">
+          <label for="m-slot">Meal Slot</label>
+          <select id="m-slot">
+            <option value="Breakfast">Breakfast</option>
+            <option value="Lunch">Lunch</option>
+            <option value="Snacks">Snacks</option>
+            <option value="Dinner">Dinner</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="m-diet">Dietary Type</label>
+          <select id="m-diet">
+            <option value="Veg">Veg</option>
+            <option value="Non-Veg">Non-Veg (if enabled)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="m-band">Price Band</label>
+          <select id="m-band">
+            <option value="Budget">Budget</option>
+            <option value="Standard">Standard</option>
+            <option value="Premium">Premium</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="m-selling">Selling Price (&#8377;)</label>
+          <input id="m-selling" type="number" step="0.5" min="0" required />
+        </div>
+        <div class="field">
+          <label for="m-cost">Unit Cost (&#8377;)</label>
+          <input id="m-cost" type="number" step="0.5" min="0" required />
+        </div>
+        <div class="field">
+          <label for="m-waste">Waste Disposal Cost (&#8377;/unit)</label>
+          <input id="m-waste" type="number" step="0.5" min="0" required />
+        </div>
+        <div class="field">
+          <label for="m-shortage">Shortage Penalty (&#8377;/unit)</label>
+          <input id="m-shortage" type="number" step="0.5" min="0" required />
+        </div>
+        <div class="field">
+          <label for="m-perish">Approved Shelf-Life (hrs)</label>
+          <input id="m-perish" type="number" step="0.5" min="0.5" required />
+        </div>
+        <div class="field">
+          <label for="m-cap">Max Daily Capacity (units)</label>
+          <input id="m-cap" type="number" step="1" min="1" required />
+        </div>
+        <div class="field">
+          <label for="m-active">Availability</label>
+          <select id="m-active">
+            <option value="true">Active</option>
+            <option value="false">Inactive</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+        <button type="submit" class="btn btn-amber">Save &amp; Confirm Item</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const { apiFetch, escapeHtml, showToast } = window.CanteenUI;
+  let currentItems = [];
+
+  async function loadMenu() {
+    const params = new URLSearchParams({
+      search: document.getElementById("menu-search").value,
+      meal_slot: document.getElementById("menu-slot").value,
+      active_only: document.getElementById("menu-active").value,
+    });
+    try {
+      const data = await apiFetch(`/api/menu?${params.toString()}`);
+      currentItems = data.items;
+      const s = data.settings;
+      document.getElementById("menu-slot-status").textContent =
+        `${data.items.length} items shown · Dinner Slot: ${s.dinner_enabled ? "Enabled" : "Disabled (toggle in Settings)"} · Non-Veg: ${s.non_veg_enabled ? "Enabled" : "Veg Only"}`;
+      renderTable(data.items);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  function renderTable(items) {
+    const tbody = document.getElementById("menu-tbody");
+    if (!items.length) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--ink-muted);">No matching menu items.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = items.map(m => `
+      <tr style="${m.is_active ? '' : 'opacity:0.6;'}">
+        <td>
+          <strong>${escapeHtml(m.name)}</strong>
+          <span style="color:var(--ink-secondary);font-size:12.5px;">${escapeHtml(m.local_name)}</span><br>
+          <span class="mono" style="font-size:11px;color:var(--ink-muted);">${escapeHtml(m.item_id)} · ${escapeHtml(m.dietary_type)}</span>
+        </td>
+        <td>
+          <span class="badge badge-stone">${escapeHtml(m.meal_slot)}</span>
+          <div style="font-size:12px;color:var(--ink-muted);margin-top:3px;">${escapeHtml(m.category)} · ${escapeHtml(m.price_band)}</div>
+        </td>
+        <td class="mono">&#8377;${m.selling_price.toFixed(1)} / &#8377;${m.unit_cost.toFixed(1)}</td>
+        <td class="mono">&#8377;${m.waste_disposal_cost.toFixed(1)} / &#8377;${m.shortage_penalty.toFixed(1)}</td>
+        <td class="mono">${m.perishability_hours}h · cap ${m.max_daily_capacity}</td>
+        <td>
+          <span class="badge ${m.approval_status === 'ADMIN_CONFIRMED' ? 'badge-mint' : 'badge-saffron'}">${escapeHtml(m.approval_status)}</span>
+          <span class="badge ${m.is_active ? 'badge-sky' : 'badge-stone'}">${m.is_active ? 'Active' : 'Inactive'}</span>
+        </td>
+        <td>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-outline btn-sm edit-btn" data-id="${m.id}" type="button">Edit</button>
+            <button class="btn btn-outline btn-sm toggle-btn" data-id="${m.id}" data-active="${m.is_active}" type="button">
+              ${m.is_active ? 'Deactivate' : 'Activate'}
+            </button>
+          </div>
+        </td>
+      </tr>
+    `).join("");
+
+    tbody.querySelectorAll(".edit-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const item = currentItems.find(i => i.id === Number(btn.dataset.id));
+        if (item) openModal(item);
+      });
+    });
+
+    tbody.querySelectorAll(".toggle-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const pk = btn.dataset.id;
+        const nextActive = btn.dataset.active !== "true";
+        try {
+          await apiFetch(`/api/menu/${pk}`, {
+            method: "PUT",
+            body: JSON.stringify({ is_active: nextActive }),
+          });
+          showToast(`Item ${nextActive ? "activated" : "deactivated"}.`, "success");
+          loadMenu();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    });
+  }
+
+  function openModal(item = null) {
+    const modal = document.getElementById("menu-modal");
+    document.getElementById("menu-modal-title").textContent = item ? `Edit ${item.name}` : "Add New Menu Item";
+    document.getElementById("m-pk").value = item ? item.id : "";
+    const idInput = document.getElementById("m-item-id");
+    idInput.value = item ? item.item_id : "";
+    idInput.readOnly = Boolean(item);
+    document.getElementById("m-name").value = item ? item.name : "";
+    document.getElementById("m-local").value = item ? item.local_name : "";
+    document.getElementById("m-category").value = item ? item.category : "Tiffin";
+    document.getElementById("m-slot").value = item ? item.meal_slot : "Breakfast";
+    document.getElementById("m-diet").value = item ? item.dietary_type : "Veg";
+    document.getElementById("m-band").value = item ? item.price_band : "Standard";
+    document.getElementById("m-selling").value = item ? item.selling_price : 30;
+    document.getElementById("m-cost").value = item ? item.unit_cost : 14;
+    document.getElementById("m-waste").value = item ? item.waste_disposal_cost : 2;
+    document.getElementById("m-shortage").value = item ? item.shortage_penalty : 20;
+    document.getElementById("m-perish").value = item ? item.perishability_hours : 4;
+    document.getElementById("m-cap").value = item ? item.max_daily_capacity : 300;
+    document.getElementById("m-active").value = item ? String(item.is_active) : "true";
+    modal.classList.add("open");
+  }
+
+  document.getElementById("menu-add-btn").addEventListener("click", () => openModal(null));
+  document.getElementById("menu-modal-close").addEventListener("click", () =>
+    document.getElementById("menu-modal").classList.remove("open")
+  );
+
+  document.getElementById("menu-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const pk = document.getElementById("m-pk").value;
+    const payload = {
+      item_id: document.getElementById("m-item-id").value,
+      name: document.getElementById("m-name").value,
+      local_name: document.getElementById("m-local").value,
+      category: document.getElementById("m-category").value,
+      meal_slot: document.getElementById("m-slot").value,
+      dietary_type: document.getElementById("m-diet").value,
+      price_band: document.getElementById("m-band").value,
+      selling_price: Number(document.getElementById("m-selling").value),
+      unit_cost: Number(document.getElementById("m-cost").value),
+      waste_disposal_cost: Number(document.getElementById("m-waste").value),
+      shortage_penalty: Number(document.getElementById("m-shortage").value),
+      perishability_hours: Number(document.getElementById("m-perish").value),
+      max_daily_capacity: Number(document.getElementById("m-cap").value),
+      is_active: document.getElementById("m-active").value === "true",
+      confirm_values: true,
+    };
+    try {
+      if (pk) {
+        await apiFetch(`/api/menu/${pk}`, { method: "PUT", body: JSON.stringify(payload) });
+        showToast("Menu item updated and confirmed.", "success");
+      } else {
+        await apiFetch("/api/menu", { method: "POST", body: JSON.stringify(payload) });
+        showToast("New menu item added.", "success");
+      }
+      document.getElementById("menu-modal").classList.remove("open");
+      loadMenu();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  document.getElementById("menu-confirm-all-btn").addEventListener("click", async () => {
+    try {
+      const res = await apiFetch("/api/menu/confirm-all", { method: "POST", body: "{}" });
+      showToast(res.message, "success");
+      loadMenu();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  document.getElementById("menu-search").addEventListener("input", loadMenu);
+  document.getElementById("menu-slot").addEventListener("change", loadMenu);
+  document.getElementById("menu-active").addEventListener("change", loadMenu);
+  loadMenu();
+})();
+</script>
+{% endblock %}

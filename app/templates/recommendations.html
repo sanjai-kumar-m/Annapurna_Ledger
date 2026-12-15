@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% block title %}Prep &amp; Overrides — {{ app_name }}{% endblock %}
+{% block page_title %}Preparation Recommendations &amp; Manager Overrides (FR-04 &amp; FR-05){% endblock %}
+
+{% block content %}
+<div class="filter-bar">
+  <div class="field">
+    <label for="rec-date">Target Service Date</label>
+    <input id="rec-date" type="date" />
+  </div>
+  <div class="field">
+    <label for="rec-slot">Meal Slot</label>
+    <select id="rec-slot">
+      <option value="ALL">All Active Slots</option>
+      <option value="Breakfast">Breakfast</option>
+      <option value="Lunch">Lunch</option>
+      <option value="Snacks">Snacks</option>
+      <option value="Dinner">Dinner</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="rec-event">Campus Event</label>
+    <select id="rec-event">
+      <option value="0">0 (No Event)</option>
+      <option value="1">1 (Event Scheduled)</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="rec-daytype">Day Type</label>
+    <select id="rec-daytype">
+      <option value="Weekday">Weekday</option>
+      <option value="Weekend">Weekend</option>
+      <option value="Exam">Exam</option>
+      <option value="Rainy">Rainy</option>
+    </select>
+  </div>
+  <button id="rec-load" class="btn btn-primary" type="button">Compute Recommendations</button>
+</div>
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Per-Item Suggested Preparation Quantities</h2>
+      <p class="card-sub">Bounded by manager-approved shelf life &amp; capacity (NFR-01). Confirm, edit, or cancel with reason.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Item &amp; Slot</th>
+          <th>Forecast p50 &amp; [p10–p90]</th>
+          <th>Recommended Qty</th>
+          <th>Rationale &amp; Cost Assumptions</th>
+          <th>Status</th>
+          <th>Manager Decision</th>
+        </tr>
+      </thead>
+      <tbody id="rec-tbody">
+        <tr><td colspan="6" style="text-align:center;">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Persistent Override &amp; Confirmation History</h2>
+      <p class="card-sub">Audit log of every manager confirmation, quantity adjustment, or cancellation</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Target Date</th>
+          <th>Item</th>
+          <th>System Qty &rarr; Final Qty</th>
+          <th>Action</th>
+          <th>Reason</th>
+          <th>Admin</th>
+        </tr>
+      </thead>
+      <tbody id="ov-history-body"></tbody>
+    </table>
+  </div>
+</section>
+
+<div id="ov-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ov-modal-title">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h3 id="ov-modal-title" style="margin:0;">Record Manager Decision</h3>
+      <button id="ov-modal-close" class="btn btn-outline btn-sm" type="button">Close</button>
+    </div>
+    <form id="ov-form">
+      <input type="hidden" id="ov-item-id" />
+      <input type="hidden" id="ov-slot" />
+      <input type="hidden" id="ov-p50" />
+      <input type="hidden" id="ov-p10" />
+      <input type="hidden" id="ov-p90" />
+      <input type="hidden" id="ov-sys-qty" />
+      <div class="field" style="margin-bottom:12px;">
+        <label for="ov-action">Action</label>
+        <select id="ov-action">
+          <option value="CONFIRMED">CONFIRM System Quantity</option>
+          <option value="EDITED">EDIT Quantity (Manual Override)</option>
+          <option value="CANCELLED">CANCEL Item Prep (Set to 0)</option>
+        </select>
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label for="ov-final-qty">Final Preparation Quantity</label>
+        <input id="ov-final-qty" type="number" min="0" required />
+      </div>
+      <div class="field" style="margin-bottom:16px;">
+        <label for="ov-reason">Mandatory Reason / Operational Note</label>
+        <textarea id="ov-reason" rows="3" required placeholder="e.g., Confirmed for Tuesday breakfast / Adjusted +25 for department seminar"></textarea>
+      </div>
+      <button type="submit" class="btn btn-amber" style="width:100%;">Save Decision to Override History</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const { apiFetch, escapeHtml, showToast } = window.CanteenUI;
+  let recRows = [];
+
+  async function loadRecs() {
+    const params = new URLSearchParams({
+      target_date: document.getElementById("rec-date").value || "",
+      meal_slot: document.getElementById("rec-slot").value,
+      event_flag: document.getElementById("rec-event").value,
+      day_type: document.getElementById("rec-daytype").value,
+    });
+    try {
+      const data = await apiFetch(`/api/recommendations?${params.toString()}`);
+      if (!document.getElementById("rec-date").value) {
+        document.getElementById("rec-date").value = data.target_date;
+      }
+      recRows = data.recommendations;
+      renderRecs(data.recommendations);
+      renderHistory(data.override_history);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  function renderRecs(rows) {
+    const tbody = document.getElementById("rec-tbody");
+    tbody.innerHTML = rows.map((row, idx) => {
+      const m = row.item;
+      const fc = row.forecast;
+      const rec = row.recommendation;
+      const ov = row.override;
+      const badgeCls = !ov ? "badge-stone" : (ov.action_status === "CONFIRMED" ? "badge-mint" : (ov.action_status === "EDITED" ? "badge-amber" : "badge-crimson"));
+      return `
+        <tr>
+          <td>
+            <strong>${escapeHtml(m.name)}</strong><br>
+            <span class="badge badge-stone">${escapeHtml(m.meal_slot)}</span>
+            <span class="badge ${m.approval_status === 'ADMIN_CONFIRMED' ? 'badge-mint' : 'badge-saffron'}">${escapeHtml(m.approval_status)}</span>
+          </td>
+          <td class="mono">
+            <strong>${fc.p50}</strong><br>
+            <span style="font-size:11.5px;color:var(--ink-muted);">[${fc.p10} – ${fc.p90}] &sigma;=${rec.sigma}</span>
+          </td>
+          <td class="mono" style="font-size:18px;font-weight:700;color:var(--forest-900);">
+            ${rec.recommended_qty}
+            ${ov ? `<div style="font-size:12px;color:var(--amber-700);">Final: ${ov.manager_final_qty}</div>` : ''}
+          </td>
+          <td style="max-width:340px;font-size:12.5px;color:var(--ink-secondary);">
+            ${escapeHtml(rec.rationale)}
+          </td>
+          <td>
+            <span class="badge ${badgeCls}">${ov ? escapeHtml(ov.action_status) : 'PENDING'}</span>
+          </td>
+          <td>
+            <button class="btn btn-outline btn-sm decide-btn" data-idx="${idx}" type="button">Confirm / Override</button>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    tbody.querySelectorAll(".decide-btn").forEach(btn => {
+      btn.addEventListener("click", () => openModal(recRows[Number(btn.dataset.idx)]));
+    });
+  }
+
+  function openModal(row) {
+    document.getElementById("ov-modal-title").textContent = `Decision: ${row.item.name} (${row.item.meal_slot})`;
+    document.getElementById("ov-item-id").value = row.item.item_id;
+    document.getElementById("ov-slot").value = row.item.meal_slot;
+    document.getElementById("ov-p50").value = row.forecast.p50;
+    document.getElementById("ov-p10").value = row.forecast.p10;
+    document.getElementById("ov-p90").value = row.forecast.p90;
+    document.getElementById("ov-sys-qty").value = row.recommendation.recommended_qty;
+    document.getElementById("ov-action").value = "CONFIRMED";
+    document.getElementById("ov-final-qty").value = row.recommendation.recommended_qty;
+    document.getElementById("ov-final-qty").max = row.item.max_daily_capacity;
+    document.getElementById("ov-reason").value = "";
+    document.getElementById("ov-modal").classList.add("open");
+  }
+
+  document.getElementById("ov-action").addEventListener("change", (e) => {
+    const qtyEl = document.getElementById("ov-final-qty");
+    if (e.target.value === "CANCELLED") {
+      qtyEl.value = 0;
+      qtyEl.readOnly = true;
+    } else {
+      qtyEl.readOnly = false;
+      if (e.target.value === "CONFIRMED") {
+        qtyEl.value = document.getElementById("ov-sys-qty").value;
+      }
+    }
+  });
+
+  document.getElementById("ov-modal-close").addEventListener("click", () =>
+    document.getElementById("ov-modal").classList.remove("open")
+  );
+
+  document.getElementById("ov-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const res = await apiFetch("/api/recommendations/override", {
+        method: "POST",
+        body: JSON.stringify({
+          target_date: document.getElementById("rec-date").value,
+          item_id: document.getElementById("ov-item-id").value,
+          meal_slot: document.getElementById("ov-slot").value,
+          model_forecast_p50: Number(document.getElementById("ov-p50").value),
+          uncertainty_p10: Number(document.getElementById("ov-p10").value),
+          uncertainty_p90: Number(document.getElementById("ov-p90").value),
+          system_recommended_qty: Number(document.getElementById("ov-sys-qty").value),
+          manager_final_qty: Number(document.getElementById("ov-final-qty").value),
+          action_status: document.getElementById("ov-action").value,
+          reason: document.getElementById("ov-reason").value,
+        }),
+      });
+      showToast(res.message, "success");
+      document.getElementById("ov-modal").classList.remove("open");
+      loadRecs();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  function renderHistory(hist) {
+    document.getElementById("ov-history-body").innerHTML = hist.length
+      ? hist.map(h => `
+          <tr>
+            <td class="mono" style="font-size:12px;">${escapeHtml((h.created_at || "").slice(0, 19).replace("T", " "))}</td>
+            <td class="mono">${escapeHtml(h.target_date)}</td>
+            <td class="mono">${escapeHtml(h.item_id)} (${escapeHtml(h.meal_slot)})</td>
+            <td class="mono">${h.system_recommended_qty} &rarr; <strong>${h.manager_final_qty}</strong></td>
+            <td><span class="badge ${h.action_status === 'CONFIRMED' ? 'badge-mint' : (h.action_status === 'EDITED' ? 'badge-amber' : 'badge-crimson')}">${escapeHtml(h.action_status)}</span></td>
+            <td>${escapeHtml(h.reason)}</td>
+            <td>${escapeHtml(h.admin_username)}</td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="7" style="text-align:center;color:var(--ink-muted);">No manager decisions recorded yet.</td></tr>`;
+  }
+
+  document.getElementById("rec-load").addEventListener("click", loadRecs);
+  loadRecs();
+})();
+</script>
+{% endblock %}
